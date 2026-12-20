@@ -153,6 +153,13 @@ async function logout() {
   $('#modalRoot').innerHTML = ''; mq.length = 0; modalOpen = false;
   showScreen('auth');
 }
+async function startOver() {
+  clearTimeout(saveTimer); clearTimeout(cloudTimer); cloudDirty = false;
+  stopTownLoop(); $('#modalRoot').innerHTML = ''; mq.length = 0; modalOpen = false;
+  localStorage.removeItem(cacheKey(USER)); S = null;
+  if (CLOUD) { const { error } = await sb.from('saves').delete().eq('user_id', USER); if (error) console.error('Could not delete cloud save', error); }
+  showCreate(); toast('🍼 A fresh start! Create your new character.');
+}
 function showScreen(id) { $$('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
 
 /* ================= CHARACTER CREATION ================= */
@@ -286,7 +293,7 @@ function nextModal() {
     ${cfg.title ? `<h2>${cfg.title}</h2>` : ''}<div class="modal-body">${cfg.body || ''}</div>
     <div class="modal-btns">${(cfg.buttons || []).map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}" ${b.disabled ? 'disabled' : ''}>${b.t}</button>`).join('')}</div></div></div>`;
   let closed = false;
-  const close = () => { if (closed) return; closed = true; cfg.onClose?.(); refresh(); nextModal(); };
+  const close = () => { if (closed) return; closed = true; try { cfg.onClose?.(); refresh(); } catch (e) { console.error(e); } nextModal(); };
   root.querySelectorAll('.modal-btns .btn').forEach(btn => btn.onclick = ev => {
     const b = cfg.buttons[+btn.dataset.i]; sfx('tap');
     const r = b.fn ? b.fn(ev) : true; if (r !== false) close();
@@ -305,14 +312,19 @@ function renderHUD() {
       <div><b>${esc(S.name)} ${esc(S.fam)}</b><small>${st.e} ${st.n} · Age ${S.age}${S.gen > 1 ? ` · Gen ${S.gen}` : ''}</small></div></div>
     <div class="hud-money ${S.money < 0 ? 'neg' : ''}">💰 ${fmt(S.money)}</div>
     <div class="hud-stats">${bar('happy')}${bar('health')}${bar('smarts')}${bar('looks')}</div>
-    <div class="hud-energy" title="Energy (actions left this year)">${'⚡'.repeat(S.energy)}<span class="spent">${'⚡'.repeat(MAX_ENERGY - S.energy)}</span></div>
+    <div class="hud-energy" title="Energy (actions left this year)">${'⚡'.repeat(Math.max(0, S.energy))}<span class="spent">${'⚡'.repeat(Math.max(0, MAX_ENERGY - S.energy))}</span></div>
     <div class="hud-clock" title="${window.seasonInfo?.().title || ''}">${window.seasonInfo?.().e || ''} ${isNight() ? '🌙' : '☀️'} <span id="clock">${clockStr()}</span></div>
     <div class="hud-btns"><span id="saveDot" title="Saved">💾</span>
       <button class="icon-btn" id="musicBtn" title="Music">🎵</button>
       <button class="icon-btn" id="muteBtn" title="Sound effects">${muted ? '🔇' : '🔊'}</button>
+      <button class="icon-btn" id="restartBtn" title="Start over">🔄</button>
       <button class="icon-btn" id="logoutBtn" title="Log out">🚪</button></div>`;
   $('#musicBtn').onclick = () => window.openMusic?.();
   $('#muteBtn').onclick = () => { muted = !muted; localStorage.setItem('lifetown_muted', muted ? '1' : '0'); renderHUD(); };
+  $('#restartBtn').onclick = () => modal({
+    title: '🔄 Start over?', body: `<p>This erases <b>${esc(S.name)}</b>'s whole life: your money, town, house, outfits, job and progress. You'll create a brand-new baby.</p><p class="muted small">Your login and real-life friends stay. This can't be undone.</p>`,
+    buttons: [{ t: 'Keep playing', cls: 'soft' }, { t: '🔄 Yes, start over', cls: 'pink', fn: () => { setTimeout(startOver, 0); } }],
+  });
   $('#logoutBtn').onclick = () => modal({ title: 'Log out?', body: '<p>Your progress is saved.</p>', buttons: [{ t: 'Stay' }, { t: 'Log out', cls: 'pink', fn: () => { setTimeout(logout, 0); } }] });
 }
 
