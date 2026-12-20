@@ -5,6 +5,14 @@ get a job, fall in love, have kids, and spend your income building a town and de
 Surprise trivia quizzes pop up for a chance to win cash, rare outfits, rare furniture and exclusive buildings.
 
 Also included:
+- 42 careers you can actually play. Pick a school path (university majors, culinary, beauty, flight or trade school, police and fire academies, then medical, law or vet school). Every workday you play a shift:
+  - Chefs, baristas, florists and bakers build customer orders.
+  - Software engineers find and fix bugs.
+  - Nurses, doctors, vets, police, firefighters, lawyers, pilots and more handle real-world scenarios.
+  - Cashiers ring up groceries, accountants audit the books, teachers grade homework, journalists fact-check, designers match client briefs, DJs and pop stars perform.
+  - Better shifts lead to raises, bonuses or promotions at your yearly review.
+- A Day tab with a clock: groceries, cooking dinner, a garden you plant and water, 11 vacation spots and about 45 daily activities
+- Random life events with choices, like robberies, scams, kitchen fires, job offers and more
 - Cozy pixel-art characters
 - Real friends you add by email or phone, who show up walking around your town and can send each other gifts
 - A daily gift streak
@@ -22,6 +30,10 @@ Plain HTML/CSS/JS with no build step and no dependencies.
 - `pixel.js`: pixel-art characters
 - `avatar.js`: building drawings
 - `game.js`: game logic, saving, login
+- `careers.js`: content for the work shifts (customer orders, scenarios, bugs to fix, design briefs)
+- `work.js`: schools, careers, the shift mini-games, yearly reviews
+- `living.js`: the Day tab (activities, grocery store, cooking, garden, vacations, sleep)
+- `events.js`: random life events and choices
 - `social.js`: real friends, friend requests, gifts
 - `extras.js`: daily gifts, bucket list, seasons/weather, photo booth
 - `music.js`: chiptune player and Spotify connection

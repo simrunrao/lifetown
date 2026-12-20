@@ -179,7 +179,7 @@ function showCreate(inherit) {
   $('#cGo').onclick = () => {
     const name = $('#cName').value.trim() || pick(FIRST);
     const town = $('#cTown').value.trim() || 'Peachgrove';
-    S = newLife(name, town, draft.look, inherit);
+    S = newLife(name, town, draft.look, inherit); migrate();
     save(); enterGame();
     confetti(); sfx('win');
     modal({ title: `👶 Welcome to the world, ${esc(name)}!`, body: `<p>You were born in <b>${esc(town)}</b> to ${esc(S.parents.mom)} and ${esc(S.parents.dad)}.</p><p class="muted">Tap <b>🎂 Age Up</b> to grow a year older. Explore the <b>Town</b>, decorate your <b>Home</b>, and watch out for <b>❓ Pop Quizzes</b> — answer right to win cash, rare outfits & exclusive buildings!</p>`, buttons: [{ t: "Let's go!" }] });
@@ -202,7 +202,7 @@ function newLife(name, town, look, inherit) {
     money: inherit ? inherit.money : 0, energy: MAX_ENERGY,
     outfit: { ...STARTER_OUTFIT },
     owned: { outfit: Object.keys(STARTER_OUTFIT).map(k => STARTER_OUTFIT[k]).filter(Boolean), furn: {}, decor: ['pinkstripe', 'cream', 'wood', 'tile'], bldg: {} },
-    edu: { degree: false, med: false, college: 0, medSchool: 0 },
+    edu: { degree: false, med: false, done: [], cur: null },
     job: null, partner: null, kids: [], friends: [],
     parents: { mom: pick(FIRST) + ' ' + fam, dad: pick(FIRST) + ' ' + fam },
     town: inherit ? inherit.town : defaultTown(),
@@ -217,7 +217,7 @@ function newLife(name, town, look, inherit) {
   s.log.push({ a: 0, t: `👶 Born in ${town}${inherit ? ` (generation ${s.gen})` : ''}.` });
   return s;
 }
-function migrate() { S.goals ||= {}; S.flags ||= {}; S.daily ||= { last: '', streak: 0 }; S.day ||= 0; S.owned.bldg ||= {}; S.used ||= {}; S.trivia ||= { right: 0, wrong: 0, streak: 0, best: 0 }; }
+function migrate() { S.goals ||= {}; S.flags ||= {}; S.daily ||= { last: '', streak: 0 }; S.day ||= 0; S.owned.bldg ||= {}; S.used ||= {}; S.trivia ||= { right: 0, wrong: 0, streak: 0, best: 0 }; (window.MIGRATIONS || []).forEach(f => f()); }
 
 /* ================= HELPERS ================= */
 const stage = () => stageOf(S.age).id;
@@ -328,7 +328,7 @@ function refresh() { if (!S) return; window.checkGoals?.(); renderHUD(); renderV
 function renderView() {
   stopTownLoop();
   const v = $('#view'); v.className = 'view-' + tab;
-  ({ life: renderLife, town: renderTown, home: renderHome, wardrobe: renderWardrobe, shop: renderShop, people: renderPeople, career: renderCareer, goals: v => window.renderGoals(v) })[tab](v);
+  ({ life: renderLife, town: renderTown, home: renderHome, wardrobe: renderWardrobe, shop: renderShop, people: renderPeople, career: renderCareer, goals: v => window.renderGoals(v), day: v => window.renderDay(v) })[tab](v);
 }
 
 /* ================= LIFE TAB ================= */
@@ -355,7 +355,7 @@ const ACTS = {
     { e: '🏋️', n: 'Gym', f: at => { addStat('health', rnd(3, 6), at); addStat('looks', rnd(1, 3)); return 'Gains!'; } },
     { e: '🧘', n: 'Meditate', f: at => { addStat('happy', rnd(3, 6), at); return 'Inner peace achieved (for now).'; } },
     { e: '💆', n: 'Spa day $150', f: at => { if (S.money < 150) return false; addMoney(-150, at); addStat('looks', rnd(3, 6)); addStat('happy', 4); return 'Cucumber slices and fluffy robes.'; } },
-    { e: '✈️', n: 'Vacation $2k', f: at => { if (S.money < 2000) return false; addMoney(-2000, at); addStat('happy', rnd(10, 18)); addStat('health', 3); S.flags.vacation = 1; return pick(['You saw the northern lights!', 'Beach days and coconut drinks.', 'You ate your way through a new city.']); } },
+    { e: '📚', n: 'Learn a skill', f: at => { addStat('smarts', rnd(3, 6), at); return pick(['You finished an online course.', 'You practiced a new language.', 'You learned to fix your own sink!']); } },
   ],
   elder: [
     { e: '🌻', n: 'Garden', f: at => { addStat('happy', rnd(3, 6), at); addStat('health', 1); return 'Your tomatoes are the envy of the street.'; } },
@@ -369,9 +369,8 @@ function renderLife(v) {
   const acts = ACTS[st.id];
   const status = [];
   if (S.age >= 5 && S.age < 18) status.push(`🏫 ${S.age < 14 ? 'Elementary/Middle' : 'High'} school · grade ${gradeOf()}`);
-  if (S.edu.college) status.push(`🎓 University year ${S.edu.college}/4`);
-  if (S.edu.medSchool) status.push(`🩺 Med school year ${S.edu.medSchool}/4`);
-  if (S.edu.degree) status.push('🎓 Degree' + (S.edu.med ? ' + MD' : ''));
+  if (S.edu.cur) { const p = PROGRAMS[S.edu.cur.id]; status.push(`${p.e} ${p.n} · year ${S.edu.cur.yr}/${p.yrs}`); }
+  if (S.edu.done.length) status.push('🎓 ' + S.edu.done.map(id => PROGRAMS[id].n).join(', '));
   if (S.job) status.push(`${JOBS.find(j => j.id === S.job.id).e} ${jobTitle()} · ${fmt(S.job.salary)}/yr`);
   else if (S.retired) status.push('🏖️ Retired');
   if (S.partner) status.push(`💞 ${S.partner.status === 'married' ? 'Married to' : S.partner.status === 'engaged' ? 'Engaged to' : 'Dating'} ${esc(S.partner.name)}`);
@@ -459,21 +458,14 @@ function ageUp() {
   addStat('happy', Math.sign(60 - S.stats.happy) * rnd(0, 3));
   if (now === 'teen') addStat('looks', rnd(-2, 3));
   // education
-  if (S.edu.college) { S.edu.college++; addMoney(-8000); if (S.edu.college > 4) { S.edu.college = 0; S.edu.degree = true; addStat('smarts', 8); lines.push('🎓 You <b>graduated university</b>! Degree unlocked.'); confetti(); } else lines.push('📚 Another year of university (-$8,000 tuition).'); }
-  if (S.edu.medSchool) { S.edu.medSchool++; addMoney(-15000); if (S.edu.medSchool > 4) { S.edu.medSchool = 0; S.edu.med = true; addStat('smarts', 10); lines.push('🩺 You graduated <b>medical school</b>! Doctor jobs unlocked.'); confetti(); } else lines.push('🩺 Another year of med school (-$15,000).'); }
-  if (S.age >= 18 && S.age < 22 && !S.edu.degree && !S.edu.college && !S.edu.offered) { S.edu.offered = true; collegeOffer(); }
+  eduYear(lines);
+  if (S.age >= 18 && S.age < 22 && !S.edu.cur && !S.edu.done.length && !S.edu.offered) { S.edu.offered = true; setTimeout(collegeOffer, 0); }
   // money
   let inc = 0;
   if (S.age >= 5 && S.age < 13) inc += 100;
   if (S.age >= 13 && S.age < 18) inc += 300;
-  if (S.job) {
-    const j = JOBS.find(x => x.id === S.job.id);
-    const net = j.part ? S.job.salary : Math.round(S.job.salary * 0.35);
-    inc += net; S.job.years++; S.job.perf = clamp(S.job.perf - rnd(5, 12));
-    if (S.job.perf >= 75 && Math.random() < .55 && S.job.lvl < TITLES.length - 1) { S.job.lvl++; S.job.salary = Math.round(S.job.salary * 1.22); S.job.perf = 50; lines.push(`📈 <b>Promoted</b> to ${jobTitle()}! New salary ${fmt(S.job.salary)}.`); confetti(40); }
-    else if (S.job.perf < 15 && Math.random() < .35) { lines.push(`📦 You were <b>fired</b> from your ${j.n} job. Oops.`); S.job = null; addStat('happy', -12); }
-    if (j.part && S.job && j.maxAge && S.age > j.maxAge) { lines.push(`👋 You aged out of your ${j.n} gig.`); S.job = null; }
-  } else if (S.age >= 22 && !S.edu.college && !S.edu.medSchool && !S.retired) { inc -= 4000; }
+  if (S.job) inc += jobYear(lines);
+  else if (S.age >= 22 && !S.edu.cur && !S.retired) { inc -= 4000; }
   if (S.retired) inc += S.pension || 9000;
   if (S.partner?.status === 'married') inc += 8000;
   S.kids.forEach(k => { if (S.age - k.born < 18) inc -= 2500; });
@@ -491,19 +483,18 @@ function ageUp() {
   lines.forEach(l => log(l.replace(/<[^>]+>/g, '')));
   // modal summary
   modal({ title: `🎂 Happy birthday! You're ${S.age}`, cls: 'bday', body: `<div class="bday-av">${avatarSVG(me(), { w: 110 })}</div><ul class="yr">${lines.map(l => `<li>${l}</li>`).join('')}</ul>`, buttons: [{ t: 'Continue ✨' }] });
+  afterBirthday();
+  window.yearEndExtras?.();
   // choice event
   const cp = CHOICES.filter(c => c.st.includes(now));
-  if (cp.length && Math.random() < .35) { const c = pick(cp); modal({ title: 'Decision time', body: `<p class="big-q">${c.q}</p>`, buttons: c.opts.map(o => ({ t: o.l, fn: () => { const r = o.f(); log(`${c.q.split(' ')[0]} ${r}`); setTimeout(() => toast(r), 50); } })) }); }
+  if (window.lifeEvent && S.age >= 6 && Math.random() < .55) window.lifeEvent();
+  else if (cp.length && Math.random() < .35) { const c = pick(cp); modal({ title: 'Decision time', body: `<p class="big-q">${c.q}</p>`, buttons: c.opts.map(o => ({ t: o.l, fn: () => { const r = o.f(); log(`${c.q.split(' ')[0]} ${r}`); setTimeout(() => toast(r), 50); } })) }); }
   if (S.age >= 3 && Math.random() < .4) mealModal();
   if (S.age >= 4 && Math.random() < .3) quiz('🎂 Birthday Pop Quiz!');
   // death
   const dChance = S.age >= 70 ? (S.age - 68) * .025 + (S.stats.health < 15 ? .25 : 0) : (S.stats.health <= 0 ? .5 : 0);
   if (S.age >= 105 || Math.random() < dChance) legacy();
   refresh();
-}
-
-function collegeOffer() {
-  modal({ title: '🎓 What\'s next after high school?', body: `<p>University costs <b>$8,000/yr for 4 years</b> (you can go into debt). A degree unlocks Teacher, Nurse, Engineer and more. You can also enroll later from the Career tab.</p>`, buttons: [{ t: '🎓 Go to university', cls: 'pink', fn: () => { S.edu.college = 1; log('🎓 Enrolled in university.'); } }, { t: '💼 Start working', fn: () => { log('💼 Skipped college to start working.'); } }] });
 }
 
 /* ================= MEALS ================= */
@@ -532,7 +523,7 @@ function scheduleQuiz() { nextQuizAt = Date.now() + rnd(75, 150) * 1000; }
 function pickReward() {
   const unowned = (obj, pred) => Object.keys(obj).filter(k => obj[k].rare && pred(k));
   const ro = unowned(OUTFITS, k => !S.owned.outfit.includes(k));
-  const rf = unowned(FURNITURE, k => !S.owned.furn[k] && !Object.values(S.home).some(r => r.items.some(i => i.id === k)));
+  const rf = unowned(FURNITURE, k => !FURNITURE[k].souv && !S.owned.furn[k] && !Object.values(S.home).some(r => r.items.some(i => i.id === k)));
   const rb = unowned(BUILDINGS, k => !townHas(k) && !S.owned.bldg[k]);
   const rw = unowned(WALLS, k => !S.owned.decor.includes(k));
   const r = Math.random();
@@ -613,7 +604,7 @@ function legacy() {
           ns.stats.smarts = rnd(30, 70); ns.log.unshift({ a: ns.age, t: `🕊️ Inherited ${S.townName} from ${S.name}.` });
           if (ns.age >= 18) ns.edu.offered = true;
           S = ns;
-        } else { S = newLife(pick(FIRST), S.townName, { skin: pick(SKINS), hairC: pick(HAIR_COLORS), hair: pick(HAIR_STYLES), eyes: pick(EYE_COLORS) }, inherit); }
+        } else { S = newLife(pick(FIRST), S.townName, { skin: pick(SKINS), hairC: pick(HAIR_COLORS), hair: pick(HAIR_STYLES), eyes: pick(EYE_COLORS) }, inherit); migrate(); }
         save(); go('life'); confetti();
       }
     }],
@@ -926,7 +917,7 @@ function renderShop(v) {
         ${own ? '<span class="owned">✓ Owned</span>' : o.rare ? '<span class="lock">🏆 Trivia prize</span>' : `<button class="btn buy" data-buy="o:${k}" ${S.money < o.p ? 'disabled' : ''}>${fmt(o.p)}</button>`}</div>`;
     }).join('');
   } else if (shopCat === 'furniture') {
-    items = Object.entries(FURNITURE).map(([k, f]) => `<div class="scard furn-card ${f.rare ? 'rare' : ''}"><span class="fe">${f.e}</span><b>${f.n}</b>${S.owned.furn[k] ? `<small>Have ×${S.owned.furn[k]}</small>` : ''}
+    items = Object.entries(FURNITURE).filter(([, f]) => !f.souv).map(([k, f]) => `<div class="scard furn-card ${f.rare ? 'rare' : ''}"><span class="fe">${f.e}</span><b>${f.n}</b>${S.owned.furn[k] ? `<small>Have ×${S.owned.furn[k]}</small>` : ''}
       ${f.rare ? '<span class="lock">🏆 Trivia prize</span>' : `<button class="btn buy" data-buy="f:${k}" ${S.money < f.p ? 'disabled' : ''}>${fmt(f.p)}</button>`}</div>`).join('');
   } else {
     const d = (obj, type) => Object.entries(obj).map(([k, w]) => `<div class="scard ${w.rare ? 'rare' : ''}"><div class="decor-sw ${type}" style="background:${w.css}"></div><b>${w.n}</b>
@@ -1036,55 +1027,6 @@ function babyModal() {
   modal({
     title: '👶 It\'s a baby!', body: `<div class="meet">${avatarSVG({ look, age: 0, happy: 90 }, { w: 100 })}</div><label class="lbl">Name your baby<input id="babyName" maxlength="14" value="${suggestion}"/></label>`,
     buttons: [{ t: 'Welcome home! 🍼', cls: 'pink', fn: () => { const n = ($('#babyName').value.trim() || suggestion); S.kids.push({ name: n, look, outfit: { ...STARTER_OUTFIT }, born: S.age }); log(`👶 Welcomed baby ${n}!`); addStat('happy', 15); confetti(); sfx('win'); } }],
-  });
-}
-
-/* ================= CAREER ================= */
-function meets(j) {
-  const r = j.req, miss = [];
-  if (S.age < j.minAge) miss.push(`age ${j.minAge}+`);
-  if (j.maxAge && S.age > j.maxAge) miss.push(`age ≤ ${j.maxAge}`);
-  ['smarts', 'health', 'looks', 'happy'].forEach(k => { if (r[k] && S.stats[k] < r[k]) miss.push(`${STAT_ICON[k]} ${r[k]}`); });
-  if (r.degree && !S.edu.degree) miss.push('🎓 degree');
-  if (r.med && !S.edu.med) miss.push('🩺 med school');
-  if (j.bldg && !townHas(j.bldg)) miss.push(`build a ${BUILDINGS[j.bldg].n} ${BUILDINGS[j.bldg].e}`);
-  return miss;
-}
-function renderCareer(v) {
-  const j = S.job && JOBS.find(x => x.id === S.job.id);
-  const studying = S.edu.college || S.edu.medSchool;
-  v.innerHTML = `<div class="career">
-    <div class="card"><h3>🎓 Education</h3>
-      ${S.age < 5 ? '<p class="muted">School starts at age 5.</p>' : ''}
-      ${S.age >= 5 && S.age < 18 ? `<p>Current grade average: <b class="grade">${gradeOf()}</b></p><p class="muted small">Study (Life tab, School or Library) to raise 🧠 smarts.</p>` : ''}
-      ${S.edu.college ? `<p>🎓 University · year ${S.edu.college}/4</p>` : ''}${S.edu.medSchool ? `<p>🩺 Medical school · year ${S.edu.medSchool}/4</p>` : ''}
-      <p>${S.edu.degree ? '✅ University degree' : '❌ No degree yet'}${S.edu.med ? ' · ✅ MD' : ''}</p>
-      ${S.age >= 18 && !S.edu.degree && !S.edu.college ? '<button class="btn pink" id="uniBtn">🎓 Enroll in university ($8k/yr × 4)</button>' : ''}
-      ${S.edu.degree && !S.edu.med && !S.edu.medSchool && S.age >= 21 ? `<button class="btn" id="medBtn" ${S.stats.smarts < 75 ? 'disabled' : ''}>🩺 Med school ($15k/yr × 4) ${S.stats.smarts < 75 ? '· needs 🧠75' : ''}</button>` : ''}
-    </div>
-    <div class="card"><h3>💼 Current job</h3>
-      ${j ? `<div class="job-now"><span class="je">${j.e}</span><div><b>${jobTitle()}</b><small>${fmt(S.job.salary)}/yr · ${S.job.years} yr${S.job.years === 1 ? '' : 's'}</small>
-        <div class="perf"><span>Performance</span><div class="relbar"><i style="width:${S.job.perf}%"></i></div></div></div></div>
-        <div class="pbtns"><button class="btn pink" id="workBtn">💪 Work hard ⚡</button><button class="btn" id="raiseBtn">💸 Ask for a raise</button><button class="btn soft" id="quitBtn">🚪 Quit</button></div>`
-      : `<p class="muted">${S.retired ? '🏖️ You\'re retired. Enjoy it!' : S.age < 10 ? 'Too young to work — enjoy being a kid!' : 'Unemployed. Pick something below!'}</p>`}
-      ${S.age >= 60 && !S.retired ? '<button class="btn soft" id="retireBtn">🏖️ Retire</button>' : ''}
-    </div>
-    <div class="card jobs-card"><h3>📋 Job board ${studying ? '<small>(students can only take part-time gigs)</small>' : ''}</h3>
-      <div class="jobs">${JOBS.map(jb => { const miss = meets(jb); const blocked = studying && !jb.part; return `<div class="jcard ${miss.length || blocked ? 'locked' : ''}"><span class="je">${jb.e}</span><div><b>${jb.n}</b><small>${fmt(jb.pay)}/yr${jb.part ? ' · part-time' : ''}${jb.luck ? ' · competitive!' : ''}</small>${miss.length ? `<em>Needs: ${miss.join(', ')}</em>` : ''}</div>
-        <button class="btn sm ${miss.length || blocked ? '' : 'pink'}" data-apply="${jb.id}" ${miss.length || blocked || S.job?.id === jb.id ? 'disabled' : ''}>${S.job?.id === jb.id ? 'Current' : 'Apply'}</button></div>`; }).join('')}</div>
-    </div></div>`;
-  $('#uniBtn') && ($('#uniBtn').onclick = () => { S.edu.college = 1; if (S.job && !JOBS.find(x => x.id === S.job.id).part) { S.job = null; toast('You left your job to study full time.'); } log('🎓 Enrolled in university.'); sfx('good'); refresh(); });
-  $('#medBtn') && ($('#medBtn').onclick = () => { S.edu.medSchool = 1; S.job = null; log('🩺 Started medical school.'); sfx('good'); refresh(); });
-  $('#workBtn') && ($('#workBtn').onclick = ev => { if (!useEnergy()) return; S.job.perf = clamp(S.job.perf + rnd(12, 22)); addStat('happy', -1); floatText(ev, '+📈', 'good'); sfx('pop'); toast('💪 Your boss noticed!'); refresh(); });
-  $('#raiseBtn') && ($('#raiseBtn').onclick = () => { if (S.used.raise) return toast('You already asked this year!'); S.used.raise = 1; if (S.job.perf >= 60 && Math.random() < .6) { const d = Math.round(S.job.salary * .08); S.job.salary += d; sfx('win'); toast(`🎉 Raise approved! +${fmt(d)}/yr`); } else { sfx('bad'); toast('😬 "Maybe next year."'); S.job.perf = clamp(S.job.perf - 5); } refresh(); });
-  $('#quitBtn') && ($('#quitBtn').onclick = () => modal({ title: 'Quit your job?', buttons: [{ t: 'Stay' }, { t: 'Quit', cls: 'pink', fn: () => { log(`🚪 Quit job as ${jobTitle()}.`); S.job = null; } }] }));
-  $('#retireBtn') && ($('#retireBtn').onclick = () => { S.pension = S.job ? Math.round(S.job.salary * .2) : 9000; S.job = null; S.retired = true; log('🏖️ Retired!'); confetti(); refresh(); });
-  v.querySelectorAll('[data-apply]').forEach(b => b.onclick = () => {
-    const jb = JOBS.find(x => x.id === b.dataset.apply);
-    const ok = Math.random() < (jb.luck || .8);
-    if (ok) { S.job = { id: jb.id, salary: jb.pay, perf: 50, years: 0, lvl: jb.part ? 1 : 0 }; S.retired = false; log(`💼 Hired as ${jb.n}!`); sfx('win'); confetti(50); modal({ title: `🎉 You're hired!`, body: `<p style="font-size:60px;text-align:center;margin:0">${jb.e}</p><p>Welcome aboard, ${jb.n}! Salary: <b>${fmt(jb.pay)}/yr</b>. Work hard to get promoted.</p>`, buttons: [{ t: 'Let\'s go!' }] }); }
-    else { sfx('bad'); toast(`📭 ${jb.n}: "We went with another candidate."`); }
-    refresh();
   });
 }
 
