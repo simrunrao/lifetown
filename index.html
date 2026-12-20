@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lifetown — grow up, build a town</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>" />
+</head>
+<body>
+  <!-- ============ LOGIN ============ -->
+  <section id="auth" class="screen active">
+    <div class="auth-bg"></div>
+    <div class="auth-card">
+      <div class="logo">Life<span>town</span></div>
+      <p class="tagline">Be born. Grow up. Fall in love. Build a whole town.</p>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-mode="login">Log in</button>
+        <button class="auth-tab" data-mode="register">Sign up</button>
+      </div>
+      <form id="authForm" autocomplete="on">
+        <input id="authUser" placeholder="Username" maxlength="20" autocomplete="username" required />
+        <input id="authPass" type="password" placeholder="Password" minlength="4" autocomplete="current-password" required />
+        <button class="btn big" type="submit" id="authSubmit">Log in</button>
+        <p id="authMsg" class="auth-msg"></p>
+        <button type="button" class="link-btn hidden" id="forgotBtn">Forgot password?</button>
+      </form>
+      <p class="fine" id="authFine">Progress auto-saves to this browser under your account.</p>
+    </div>
+  </section>
+
+  <!-- ============ CHARACTER CREATION ============ -->
+  <section id="create" class="screen">
+    <div class="create-wrap">
+      <div class="create-preview">
+        <div class="crib"><div id="createAvatar"></div></div>
+        <p class="hint">You start life as a baby 👶</p>
+      </div>
+      <div class="create-form">
+        <h1>A new life begins…</h1>
+        <label>Your name<input id="cName" maxlength="16" placeholder="e.g. Juniper" /></label>
+        <label>Name your town<input id="cTown" maxlength="20" placeholder="e.g. Peachgrove" /></label>
+        <div class="pick-row"><span>Skin</span><div id="cSkin" class="swatches"></div></div>
+        <div class="pick-row"><span>Hair</span><div id="cHairC" class="swatches"></div></div>
+        <div class="pick-row"><span>Style</span><div id="cHairS" class="chips"></div></div>
+        <div class="pick-row"><span>Eyes</span><div id="cEyes" class="swatches"></div></div>
+        <p class="hint">Hair style shows once you're a toddler — preview shows you grown up.</p>
+        <button class="btn big" id="cGo">Be born! 🍼</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" class="screen">
+    <header id="hud"></header>
+    <div class="game-body">
+      <nav id="tabs">
+        <button data-tab="life" class="active"><i>🌱</i><span>Life</span></button>
+        <button data-tab="town"><i>🏙️</i><span>Town</span></button>
+        <button data-tab="home"><i>🏠</i><span>Home</span></button>
+        <button data-tab="wardrobe"><i>👗</i><span>Closet</span></button>
+        <button data-tab="shop"><i>🛍️</i><span>Shop</span></button>
+        <button data-tab="people"><i>💞</i><span>People</span></button>
+        <button data-tab="career"><i>💼</i><span>Career</span></button>
+      </nav>
+      <main id="view"></main>
+    </div>
+  </section>
+
+  <div id="modalRoot"></div>
+  <div id="toasts"></div>
+  <div id="fx"></div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="data.js"></script>
+  <script src="avatar.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
