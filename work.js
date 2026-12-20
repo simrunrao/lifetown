@@ -85,7 +85,7 @@ function attendClass(ev) {
   const t = dayState(); const p = PROGRAMS[S.edu.cur.id];
   if (t.cls) return toast('📚 You already went to class today.');
   if (hourNow() >= 20 || hourNow() < 6) return toast('🌙 Campus is closed. Try tomorrow!');
-  t.cls = 1; passTime(180); addStat('smarts', rnd(1, 3), ev); sfx('pop');
+  t.cls = 1; passTime(180); addStat('smarts', rnd(1, 3), ev); sfx('pop'); markYear('school');
   const r = pick([`Took great notes in ${p.n}.`, 'Aced a pop quiz!', 'Group project went well.', 'Stayed after to ask questions.', 'The lecture was fascinating.']);
   toast(`${p.e} ${r}`); log(`${p.e} ${r}`); refresh();
 }
@@ -164,7 +164,7 @@ function goToWork() {
   });
 }
 function shiftResult(el, close, j, score, tips) {
-  const t = dayState(); t.work = 1; passTime(480);
+  const t = dayState(); t.work = 1; passTime(480); markYear('work');
   const stars = score >= .85 ? 3 : score >= .6 ? 2 : score >= .3 ? 1 : 0;
   const perf = score < .3 ? -3 : Math.round(4 + score * 20);
   const bonus = Math.round(Math.max(15, S.job.salary / 300) * score) + Math.round(tips);
@@ -488,7 +488,7 @@ function renderCareer(v) {
     </div>
     <div class="card jobs-card"><div class="jobs-head"><h3>📋 Job board</h3><div class="chips">${[['open', 'You qualify'], ['part', 'Part-time'], ['all', 'All careers']].map(([k, l]) => `<button class="chip ${jobFilter === k ? 'sel' : ''}" data-jf="${k}">${l}</button>`).join('')}</div></div>
       ${studying() ? '<p class="muted small">Students can only take part-time gigs.</p>' : ''}
-      <div class="jobs">${list.length ? list.map(jb => { const miss = meets(jb), blocked = studying() && !jb.part; return `<div class="jcard ${miss.length || blocked ? 'locked' : ''}"><span class="je">${jb.e}</span><div><b>${jb.n}</b><small>${fmt(jb.pay)}/yr${jb.part ? ' · part-time' : ''}${jb.luck ? ' · competitive!' : ''}</small><small class="shift">🎮 ${esc(shiftLabel(jb))}</small>${miss.length ? `<em>Needs ${miss.join(', ')}</em>` : ''}</div>
+      <div class="jobs">${list.length ? list.map(jb => { const miss = meets(jb), blocked = studying() && !jb.part; return `<div class="jcard ${miss.length || blocked ? 'locked' : ''}"><span class="je">${jb.e}</span><div><b>${jb.n}</b><small>${fmt(payOf(jb))}/yr${jb.part ? ' · part-time' : ''}${jb.luck ? ' · competitive!' : ''}</small><small class="shift">🎮 ${esc(shiftLabel(jb))}</small>${miss.length ? `<em>Needs ${miss.join(', ')}</em>` : ''}</div>
         <button class="btn sm ${miss.length || blocked ? '' : 'pink'}" data-apply="${jb.id}" ${miss.length || blocked || S.job?.id === jb.id ? 'disabled' : ''}>${S.job?.id === jb.id ? 'Current' : 'Apply'}</button></div>`; }).join('') : '<p class="muted">Nothing here yet. Try "All careers" to see what to work toward.</p>'}</div>
     </div></div>`;
   const on = (sel, fn) => { const e = v.querySelector(sel); if (e) e.onclick = fn; };
@@ -502,10 +502,11 @@ function renderCareer(v) {
   v.querySelectorAll('[data-jf]').forEach(b => b.onclick = () => { jobFilter = b.dataset.jf; sfx('tap'); renderCareer(v); });
   v.querySelectorAll('[data-apply]').forEach(b => b.onclick = () => {
     const jb = jobOf(b.dataset.apply);
+    const rb = window.recordBlock?.(jb); if (rb) { sfx('bad'); return modal({ title: '📋 Background check', body: `<p>${rb}</p>`, buttons: [{ t: 'Ugh, OK' }] }); }
     const ok = Math.random() < (jb.luck || .85);
     if (ok) {
-      S.job = { id: jb.id, salary: jb.pay, perf: 50, years: 0, lvl: jb.part ? 1 : 0, shifts: 0, stars: 0 }; S.retired = false; log(`💼 Hired as ${jb.n}!`); sfx('win'); confetti(50);
-      modal({ title: `🎉 You're hired!`, body: `<p style="font-size:64px;text-align:center;margin:0">${jb.e}</p><p>Welcome aboard, <b>${jb.n}</b>! Salary: <b>${fmt(jb.pay)}/yr</b>.</p><p class="muted">Every day you can <b>Go to work</b> and play a shift: <b>${esc(shiftLabel(jb))}</b>. Great shifts earn tips and set you up for a raise at your annual review.</p>`, buttons: [{ t: 'Maybe later', cls: 'soft' }, { t: 'Start my first shift!', cls: 'pink', fn: () => setTimeout(goToWork, 50) }] });
+      markYear('productive'); S.job = { id: jb.id, salary: payOf(jb), perf: 50, years: 0, lvl: jb.part ? 1 : 0, shifts: 0, stars: 0 }; S.retired = false; log(`💼 Hired as ${jb.n}!`); sfx('win'); confetti(50);
+      modal({ title: `🎉 You're hired!`, body: `<p style="font-size:64px;text-align:center;margin:0">${jb.e}</p><p>Welcome aboard, <b>${jb.n}</b>! Salary: <b>${fmt(payOf(jb))}/yr</b>.</p><p class="muted">Every day you can <b>Go to work</b> and play a shift: <b>${esc(shiftLabel(jb))}</b>. Great shifts earn tips and set you up for a raise at your annual review.</p>`, buttons: [{ t: 'Maybe later', cls: 'soft' }, { t: 'Start my first shift!', cls: 'pink', fn: () => setTimeout(goToWork, 50) }] });
     } else { sfx('bad'); toast(`📭 ${jb.n}: "We went with another candidate."`); }
     refresh();
   });

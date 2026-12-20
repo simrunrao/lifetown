@@ -20,6 +20,13 @@ Also included:
 - Seasons and weather
 - A photo booth that saves PNGs
 - Background music: built-in chiptunes, or your own Spotify playlists
+- Downtown: 16 places to walk into from the Town tab. Each one opens its own scene full of things to do: the park, mall, bowling alley, fair, beach club, theater, Game Corner, pet shelter, corner store, city hall (run for mayor!), bank, police station, airport, a nightclub and casino (18+), and the back alley
+- Mini-games: Sugar Swap (match 3), Pair Up (memory), 21, Higher or Lower, Bop-a-Mole, Bowling, Slots, Ring Toss, Word Jumble, Crack the Safe and Sneak Out. Win tickets at the Game Corner and trade them for prizes
+- 💘 Love tab: Sparkd dating app (swipe, match, chat, go on dates), relationship stages, gifts, proposals, a wedding planner (venue, guests, food, cake, music, flowers, extras) and a playable wedding day. Adopt pets from the shelter (feed, play, teach tricks, dress up, pet shows) and apply to adopt children
+- 💰 Money tab: rent an apartment, buy a home with a mortgage, design and build your own house, invest in stocks/bonds/gold/crypto, take loans, become a landlord, and move to 17 cities around the world (each has its own town)
+- 📱 Phone tab: Lifegram (scroll a feed, like and comment, post photos with filters and captions, gain followers, go viral, get brand deals), Messages and a Games app
+- 😈 Be naughty: crimes from egging a house to a bank heist, court with lawyers or plea deals, juvie and prison, yard activities, appeals, parole, tunnels and prison breaks, life as a fugitive
+- Yearly to-do list from age 16: each year you must cook a meal, go to work or school (or be productive), and finish a rotating challenge before you can age up
 
 Plain HTML/CSS/JS with no build step and no dependencies.
 
@@ -37,6 +44,13 @@ Plain HTML/CSS/JS with no build step and no dependencies.
 - `social.js`: real friends, friend requests, gifts
 - `extras.js`: daily gifts, bucket list, seasons/weather, photo booth
 - `music.js`: chiptune player and Spotify connection
+- `arcade.js`: venue scenes and all the mini-games, Game Corner, casino
+- `downtown.js`: the downtown places and what's inside each one
+- `love.js`: dating app, dates, proposals, weddings, pets, adoption
+- `money.js`: housing, building, investing, landlord, moving cities
+- `crime.js`: crimes, court, jail, breakouts
+- `phone.js`: the phone, Lifegram, messages
+- `rules.js`: the yearly to-do list, extra bucket-list goals, life ribbons
 - `config.js`: your Supabase keys and Spotify Client ID
 
 ## Run locally

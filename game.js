@@ -228,7 +228,7 @@ function migrate() { S.goals ||= {}; S.flags ||= {}; S.daily ||= { last: '', str
 
 /* ================= HELPERS ================= */
 const stage = () => stageOf(S.age).id;
-const me = () => ({ look: S.look, outfit: S.outfit, age: S.age, happy: S.stats.happy });
+const me = () => ({ look: S.look, outfit: S.jail ? { ...S.outfit, top: 'jumpsuit', bottom: 'jpants' } : S.outfit, age: S.age, happy: S.stats.happy });
 function log(t) { S.log.unshift({ a: S.age, t }); if (S.log.length > 200) S.log.pop(); }
 function addStat(k, d, at) {
   if (!d) return; S.stats[k] = clamp(S.stats[k] + d);
@@ -334,13 +334,16 @@ function go(t) {
   tab = t; sfx('tap');
   $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
   renderView();
+  const vw = $('#view'); if (vw) vw.scrollTop = 0;
+  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
 }
 function enterGame() { showScreen('game'); renderHUD(); go('life'); scheduleQuiz(); window.onEnterGame?.(); }
 function refresh() { if (!S) return; window.checkGoals?.(); renderHUD(); renderView(); save(); }
 function renderView() {
   stopTownLoop();
   const v = $('#view'); v.className = 'view-' + tab;
-  ({ life: renderLife, town: renderTown, home: renderHome, wardrobe: renderWardrobe, shop: renderShop, people: renderPeople, career: renderCareer, goals: v => window.renderGoals(v), day: v => window.renderDay(v) })[tab](v);
+  if (S.jail && !['life', 'goals', 'people', 'wardrobe'].includes(tab) && window.jailBlock) return window.jailBlock(v);
+  ({ life: renderLife, town: renderTown, home: renderHome, wardrobe: renderWardrobe, shop: renderShop, people: renderPeople, career: renderCareer, goals: v => window.renderGoals(v), day: v => window.renderDay(v), love: v => renderLove(v), money: v => renderMoney(v), phone: v => renderPhone(v) })[tab](v);
 }
 
 /* ================= LIFE TAB ================= */
@@ -377,6 +380,7 @@ const ACTS = {
   ],
 };
 function renderLife(v) {
+  if (S.jail && window.renderJail) return window.renderJail(v);
   const st = stageOf(S.age);
   const acts = ACTS[st.id];
   const status = [];
@@ -387,6 +391,12 @@ function renderLife(v) {
   else if (S.retired) status.push('🏖️ Retired');
   if (S.partner) status.push(`💞 ${S.partner.status === 'married' ? 'Married to' : S.partner.status === 'engaged' ? 'Engaged to' : 'Dating'} ${esc(S.partner.name)}`);
   if (S.kids.length) status.push(`👶 ${S.kids.length} kid${S.kids.length > 1 ? 's' : ''}`);
+  if (S.pets?.length) status.push(`🐾 ${S.pets.map(p => PET_KINDS[p.kind].e + ' ' + esc(p.name)).join(', ')}`);
+  if (S.house && window.houseName && S.age >= 18) status.push('🏠 ' + houseName());
+  if (S.city && S.city !== 'home') status.push(`${cityInfo().flag} ${cityInfo().n}`);
+  if (S.mayor) status.push(`🎖️ Mayor of ${esc(S.townName)}`);
+  if (S.fugitive) status.push('🚨 Wanted fugitive!');
+  if (S.social?.followers >= 100) status.push(`📸 ${S.social.followers.toLocaleString()} followers`);
   v.innerHTML = `
   <div class="life-grid">
     <div class="card me-card">
@@ -397,12 +407,14 @@ function renderLife(v) {
     </div>
     <div class="card act-card">
       <button class="age-btn" id="ageBtn"><span class="cake">🎂</span><b>Age Up</b><small>to ${S.age + 1}</small></button>
+      <div id="yearReqs"></div>
       <h3>Things to do <small>${S.energy}/${MAX_ENERGY} ⚡ left this year</small></h3>
       <div class="acts">${acts.map((a, i) => `<button class="act" data-i="${i}" ${S.energy <= 0 ? 'disabled' : ''}><i>${a.e}</i>${a.n}</button>`).join('')}</div>
       <div class="quick">
         <button class="btn soft" data-go="town">🏙️ Walk around town</button>
         ${S.age >= 3 ? '<button class="btn soft" id="snackBtn">🍽️ Grab a meal</button>' : ''}
         ${townHas('arcade') ? '<button class="btn soft" id="arcBtn">🕹️ Trivia arcade ($20)</button>' : ''}
+        ${S.age >= 6 ? '<button class="btn soft naughty" id="naughtyBtn">😈 Be naughty</button>' : ''}
       </div>
       <div class="trivia-stats">❓ Trivia: <b>${S.trivia.right}</b> right · streak <b>${S.trivia.streak}</b>🔥 · best ${S.trivia.best}</div>
     </div>
@@ -413,13 +425,16 @@ function renderLife(v) {
     const a = acts[+b.dataset.i];
     if (S.energy <= 0) return useEnergy();
     const r = a.f(ev); if (r === false) { toast('💸 Not enough money!'); sfx('bad'); return; }
-    S.energy--; sfx('pop'); log(`${a.e} ${r}`); toast(`${a.e} ${r}`);
+    S.energy--; sfx('pop'); log(`${a.e} ${r}`);
+    if (/Gym|Work out|Play outside|walk/i.test(a.n)) markYear('fit'); else if (/Study|Learn|Puzzle/i.test(a.n)) markYear('learn'); toast(`${a.e} ${r}`);
     const av = $('.me-av'); av.classList.remove('jump'); void av.offsetWidth; av.classList.add('jump');
     setTimeout(refresh, 450);
   });
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $('#snackBtn') && ($('#snackBtn').onclick = () => mealModal(true));
   $('#arcBtn') && ($('#arcBtn').onclick = () => arcade());
+  $('#naughtyBtn') && ($('#naughtyBtn').onclick = () => window.crimeMenu?.());
+  window.renderYearReqs?.($('#yearReqs'));
 }
 function gradeOf() { const s = S.stats.smarts; return s >= 85 ? 'A+' : s >= 70 ? 'A' : s >= 55 ? 'B' : s >= 40 ? 'C' : s >= 25 ? 'D' : 'F'; }
 function jobTitle() { if (!S.job) return ''; const j = JOBS.find(x => x.id === S.job.id); const t = TITLES[Math.min(S.job.lvl, TITLES.length - 1)]; return (t ? t + ' ' : '') + j.n; }
@@ -445,17 +460,18 @@ const EVENTS = [
   { st: ['elder'], f: () => { addStat('health', -6); return '🦴 Your back is acting up.'; } },
 ];
 const CHOICES = [
-  { st: ['kid'], q: '🐱 You found a stray kitten outside!', opts: [{ l: 'Adopt it!', f: () => { S.owned.furn.cat = (S.owned.furn.cat || 0) + 1; addStat('happy', 8); return 'You adopted a kitten! (Find it in Home → inventory)'; } }, { l: 'Take it to the shelter', f: () => { addStat('happy', 2); return 'The shelter found it a loving home.'; } }] },
+  { st: ['kid'], q: '🐱 You found a stray kitten outside!', opts: [{ l: 'Adopt it!', f: () => { window.addPet('cat'); addStat('happy', 8); return 'You adopted a kitten! (Meet it in 💘 Love → Pets)'; } }, { l: 'Take it to the shelter', f: () => { addStat('happy', 2); return 'The shelter found it a loving home.'; } }] },
   { st: ['kid'], q: '🥪 A classmate wants to trade lunches — your sandwich for their cupcakes.', opts: [{ l: 'Deal!', f: () => { addStat('happy', 4); addStat('health', -2); return 'Sugar rush!'; } }, { l: 'No thanks', f: () => { addStat('health', 2); return 'You kept your healthy sandwich.'; } }] },
   { st: ['teen'], q: '💃 Someone cute asked you to the school dance!', opts: [{ l: 'Yes!', f: () => { addStat('happy', 8); return 'You danced all night!'; } }, { l: 'Politely decline', f: () => { addStat('happy', -2); return 'You stayed home and watched movies.'; } }] },
   { st: ['teen'], q: '📝 A friend offers you the answers to tomorrow\'s test.', opts: [{ l: 'Take them', f: () => { if (Math.random() < .4) { addStat('happy', -10); return 'You got caught! Detention for a month.'; } addStat('smarts', -2); return 'You passed… but learned nothing.'; } }, { l: 'Study for real', f: () => { addStat('smarts', 6); return 'You earned that grade yourself!'; } }] },
   { st: ['adult'], q: '🤝 An old friend asks to borrow $500.', opts: [{ l: 'Lend it', f: () => { addMoney(-500); if (Math.random() < .6) { addMoney(600); return 'They paid you back with interest!'; } return 'You never saw that money again…'; } }, { l: 'Say no', f: () => { addStat('happy', -2); return 'Awkward, but your wallet is safe.'; } }] },
   { st: ['adult'], q: '📈 A coworker pitches a "can\'t-miss" investment: $2,000.', opts: [{ l: 'Invest', f: () => { if (S.money < 2000) return 'You couldn\'t afford it anyway.'; addMoney(-2000); if (Math.random() < .45) { addMoney(6000); return 'It TRIPLED! +$6,000'; } return 'It went to zero. Ouch.'; } }, { l: 'Pass', f: () => 'Better safe than sorry.' }] },
-  { st: ['adult', 'elder'], q: '🐶 A neighbor\'s dog had puppies — want one?', opts: [{ l: 'Adopt a puppy', f: () => { S.owned.furn.dog = (S.owned.furn.dog || 0) + 1; addStat('happy', 8); return 'A puppy joined the family! (Home → inventory)'; } }, { l: 'Not now', f: () => 'Maybe someday.' }] },
+  { st: ['adult', 'elder'], q: '🐶 A neighbor\'s dog had puppies — want one?', opts: [{ l: 'Adopt a puppy', f: () => { window.addPet('dog'); addStat('happy', 8); return 'A puppy joined the family! (💘 Love → Pets)'; } }, { l: 'Not now', f: () => 'Maybe someday.' }] },
 ];
 
 function ageUp() {
   if (modalOpen) return;
+  if (window.ageGate && !window.ageGate()) return;
   sfx('good');
   const prev = stage(); S.age++; S.energy = MAX_ENERGY; S.used = {};
   const lines = [];
@@ -477,11 +493,12 @@ function ageUp() {
   if (S.age >= 5 && S.age < 13) inc += 100;
   if (S.age >= 13 && S.age < 18) inc += 300;
   if (S.job) inc += jobYear(lines);
-  else if (S.age >= 22 && !S.edu.cur && !S.retired) { inc -= 4000; }
+  else if (S.age >= 22 && !S.edu.cur && !S.retired && !S.jail) { inc -= 4000; }
   if (S.retired) inc += S.pension || 9000;
   if (S.partner?.status === 'married') inc += 8000;
   S.kids.forEach(k => { if (S.age - k.born < 18) inc -= 2500; });
   const ts = townStats(); inc += ts.income;
+  inc += (window.YEAR_MONEY || []).reduce((a, f) => { try { return a + (f(lines) || 0); } catch (e) { console.error(e); return a; } }, 0);
   addMoney(inc);
   lines.push(`💰 Net this year: <b class="${inc >= 0 ? 'pos' : 'neg'}">${fmt(inc)}</b>${ts.income ? ` <small>(incl. ${fmt(ts.income)} from town businesses)</small>` : ''}`);
   // relationships drift
@@ -499,9 +516,10 @@ function ageUp() {
   window.yearEndExtras?.();
   // choice event
   const cp = CHOICES.filter(c => c.st.includes(now));
-  if (window.lifeEvent && S.age >= 6 && Math.random() < .55) window.lifeEvent();
+  if (S.jail) { /* no outside life events in prison */ }
+  else if (window.lifeEvent && S.age >= 6 && Math.random() < .55) window.lifeEvent();
   else if (cp.length && Math.random() < .35) { const c = pick(cp); modal({ title: 'Decision time', body: `<p class="big-q">${c.q}</p>`, buttons: c.opts.map(o => ({ t: o.l, fn: () => { const r = o.f(); log(`${c.q.split(' ')[0]} ${r}`); setTimeout(() => toast(r), 50); } })) }); }
-  if (S.age >= 3 && Math.random() < .4) mealModal();
+  if (S.age >= 3 && !S.jail && Math.random() < .4) mealModal();
   if (S.age >= 4 && Math.random() < .3) quiz('🎂 Birthday Pop Quiz!');
   // death
   const dChance = S.age >= 70 ? (S.age - 68) * .025 + (S.stats.health < 15 ? .25 : 0) : (S.stats.health <= 0 ? .5 : 0);
@@ -605,7 +623,7 @@ function legacy() {
   modal({
     title: '🕊️ A life well lived', cls: 'legacy',
     body: `<div class="bday-av ghost">${avatarSVG(me(), { w: 100 })}</div><p><b>${esc(S.name)} ${esc(S.fam)}</b> passed away peacefully at age ${S.age}.</p>
-     <p class="muted">${S.friends.length} friends · ${S.kids.length} kids · ${S.trivia.right} trivia wins · net worth ${fmt(S.money)}</p>
+     ${window.ribbonHTML?.() || ''}<p class="muted">${S.friends.length} friends · ${S.kids.length} kids · ${S.trivia.right} trivia wins · net worth ${fmt(S.money)}</p>
      <p>${esc(S.townName)} lives on. Your town, home and closet pass to the next generation${kid ? `, along with ${fmt(Math.max(0, S.money))} to <b>${esc(kid.name)}</b>` : ', along with half your savings'}.</p>`,
     buttons: [{
       t: kid ? `Continue as ${esc(kid.name)} 👶➡️🧑` : 'Begin a new life 👶', cls: 'pink', fn: () => {
@@ -650,7 +668,7 @@ function skylineHTML() {
     while (x < 100) {
       const w = rnd(4, 9), h = rnd(25, 70); let win = '';
       for (let r = 0; r < h / 9 - 1; r++) for (let c = 0; c < Math.floor(w / 2.2); c++) if (Math.random() < .55) win += `<i style="left:${18 + c * 26}%;top:${10 + r * 13}%"></i>`;
-      SKYLINE += `<div class="sk" style="left:${x}%;width:${w}%;height:${h}%;background:${pick(['#e8a7a0', '#d99a9f', '#f0b9a9', '#cf8f99'])}">${win}</div>`;
+      SKYLINE += `<div class="sk" style="left:${x}%;width:${w}%;height:${h}%;background:${pick(window.cityInfo?.().sky || ['#e8a7a0', '#d99a9f', '#f0b9a9', '#cf8f99'])}">${win}</div>`;
       x += w - rnd(0, 1);
     }
   }
@@ -675,7 +693,9 @@ function renderTown(v) {
     </div></div>
     <div class="town-hint">${buildMode ? (buildSel ? `Tap an empty tile to place <b>${BUILDINGS[buildSel].n}</b>` : 'Pick something to build below · tap a building to sell it') : 'Tap the ground to walk · tap buildings to visit · tap people to chat'}</div>
   </div>
-  ${buildMode ? `<div class="build-bar">${palette.map(k => { const b = BUILDINGS[k], own = S.owned.bldg[k]; return `<button class="bitem ${buildSel === k ? 'sel' : ''} ${!own && S.money < b.cost ? 'poor' : ''}" data-k="${k}"><span class="bicon">${b.e}</span><b>${b.n}</b><small>${own ? `Owned ×${own}` : fmt(b.cost)}</small><em>${b.desc}</em></button>`; }).join('')}</div>` : ''}`;
+  ${buildMode ? `<div class="build-bar">${palette.map(k => { const b = BUILDINGS[k], own = S.owned.bldg[k]; return `<button class="bitem ${buildSel === k ? 'sel' : ''} ${!own && S.money < b.cost ? 'poor' : ''}" data-k="${k}"><span class="bicon">${b.e}</span><b>${b.n}</b><small>${own ? `Owned ×${own}` : fmt(b.cost)}</small><em>${b.desc}</em></button>`; }).join('')}</div>` : ''}
+  <div class="card downtown" id="downtown"></div>`;
+  window.renderDowntown?.($('#downtown'));
   fitPlane(); drawEnts();
   $('#buildBtn').onclick = () => { buildMode = !buildMode; buildSel = null; renderView(); };
   v.querySelectorAll('.bitem').forEach(b => b.onclick = () => { buildSel = buildSel === b.dataset.k ? null : b.dataset.k; sfx('tap'); renderView(); });
@@ -833,7 +853,9 @@ let room = 'living', homeSel = null, homeEdit = false;
 const ROOM_NAMES = { living: '🛋️ Living room', bedroom: '🛏️ Bedroom', kitchen: '🍳 Kitchen' };
 const FURN_FX = { bed: ['Zzz… a perfect nap.', 'health', 2], sofa: ['You sank into the cushions.', 'happy', 2], tv: ['Binge-watched a show.', 'happy', 2], books: ['Read a few chapters.', 'smarts', 2], pc: ['Learned to code a little.', 'smarts', 3], console: ['New high score!', 'happy', 3], guitar: ['🎶 Strummed a tune.', 'happy', 3], piano: ['🎶 A golden melody!', 'happy', 5], dog: ['Woof! Belly rubs.', 'happy', 4], cat: ['Purrrr…', 'happy', 4], bunny: ['Boop the nose!', 'happy', 3], bath: ['Bubble bath!', 'looks', 2], mirror: ['Looking good!', 'looks', 1], fridge: ['A midnight snack.', 'happy', 1], cooking: ['You cooked something tasty.', 'health', 2], drum: ['BA-DUM-TSS!', 'happy', 3], fish: ['The fish are mesmerizing.', 'happy', 4], teddy: ['A big hug.', 'happy', 2], bike: ['A quick ride around the block!', 'health', 3], unicorn: ['✨ Magic! ✨', 'happy', 5], castle: ['Royal pretend play!', 'happy', 4], carousel: ['Wheee!', 'happy', 4] };
 function renderHome(v) {
-  const R = S.home[room];
+  if (!S.home[room]) room = 'living';
+  const R = S.home[room], rooms = ROOM_ORDER.filter(r => S.home[r]);
+  const pets = room === 'living' ? (S.pets || []) : [];
   const inv = Object.entries(S.owned.furn).filter(([, c]) => c > 0);
   const occupied = new Set(R.items.map(i => i.x + ',' + i.y));
   const fam = [];
@@ -842,9 +864,10 @@ function renderHome(v) {
   const spots = []; for (let y = ROOM_H - 1; y >= 0; y--) for (let x = 0; x < ROOM_W; x++) if (!occupied.has(x + ',' + y)) spots.push({ x, y });
   const meSpot = spots.find(s => s.x >= 2) || spots[0] || { x: 2, y: 3 };
   const famSpots = spots.filter(s => s !== meSpot).slice(0, fam.length);
+  const petSpots = spots.filter(s => s !== meSpot && !famSpots.includes(s)).slice(0, pets.length);
   v.innerHTML = `
   <div class="home-head"><h2>🏠 Home sweet home</h2>
-    <div class="room-tabs">${Object.keys(ROOM_NAMES).map(r => `<button class="chip ${r === room ? 'sel' : ''}" data-room="${r}">${ROOM_NAMES[r]}</button>`).join('')}</div>
+    <div class="room-tabs">${rooms.map(r => `<button class="chip ${r === room ? 'sel' : ''}" data-room="${r}">${ROOM_NAMES[r]}</button>`).join('')}</div>
     <button class="btn ${homeEdit ? 'pink' : ''}" id="editBtn">${homeEdit ? '✅ Done' : '✋ Rearrange'}</button></div>
   <div class="room-stage ${homeEdit || homeSel ? 'editing' : ''}">
     <div class="wall" style="background:${WALLS[R.wall].css}"><div class="window ${isNight() ? 'night' : ''}"></div><div class="skirting"></div></div>
@@ -854,6 +877,7 @@ function renderHome(v) {
         ${R.items.map((it, idx) => `<div class="bill furn" data-idx="${idx}" style="left:${(it.x + .5) / ROOM_W * 100}%;top:${(it.y + .85) / ROOM_H * 100}%;z-index:${it.y * 10 + 3}"><span>${FURNITURE[it.id].e}</span></div>`).join('')}
         <div class="bill person" style="left:${(meSpot.x + .5) / ROOM_W * 100}%;top:${(meSpot.y + .9) / ROOM_H * 100}%;z-index:${meSpot.y * 10 + 5}">${avatarSVG(me(), { w: 100 })}</div>
         ${fam.map((f, i) => famSpots[i] ? `<div class="bill person fam" style="left:${(famSpots[i].x + .5) / ROOM_W * 100}%;top:${(famSpots[i].y + .9) / ROOM_H * 100}%;z-index:${famSpots[i].y * 10 + 5}" title="${esc(f.name)}">${avatarSVG(f, { w: 100 })}</div>` : '').join('')}
+        ${pets.map((p, i) => petSpots[i] ? `<div class="bill pet-bill" title="${esc(p.name)}" style="left:${(petSpots[i].x + .5) / ROOM_W * 100}%;top:${(petSpots[i].y + .85) / ROOM_H * 100}%;z-index:${petSpots[i].y * 10 + 4}"><span>${PET_KINDS[p.kind].e}</span>${p.hat ? `<i>${p.hat}</i>` : ''}</div>` : '').join('')}
       </div></div></div>
     <div class="room-hint">${homeSel ? `Tap an empty floor spot to place ${FURNITURE[homeSel].e} ${FURNITURE[homeSel].n}` : homeEdit ? 'Tap furniture to pick it up' : 'Tap furniture to use it'}</div>
   </div>
@@ -987,7 +1011,7 @@ function renderPeople(v) {
   window.renderRealFriends?.($('#realFriends'));
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = ev => {
     const [a, i] = b.dataset.f.split(':'), f = S.friends[+i];
-    if (a === 'hang') { if (!useEnergy()) return; f.rel = clamp(f.rel + rnd(12, 22)); addStat('happy', rnd(3, 6), ev); toast(`🎉 ${pick(['Karaoke night!', 'Mall trip!', 'Pizza & movies!', 'Beach day!'])} with ${esc(f.name.split(' ')[0])}`); }
+    if (a === 'hang') { if (!useEnergy()) return; f.rel = clamp(f.rel + rnd(12, 22)); addStat('happy', rnd(3, 6), ev); markYear('friend'); toast(`🎉 ${pick(['Karaoke night!', 'Mall trip!', 'Pizza & movies!', 'Beach day!'])} with ${esc(f.name.split(' ')[0])}`); }
     if (a === 'gift') { if (S.money < 50) return toast('💸 Not enough money!'); addMoney(-50, ev); f.rel = clamp(f.rel + 15); toast(`🎁 ${esc(f.name.split(' ')[0])} loved it!`); }
     sfx('pop'); refresh();
   });
@@ -995,14 +1019,15 @@ function renderPeople(v) {
   $('#findDate') && ($('#findDate').onclick = findDate);
   v.querySelectorAll('[data-p]').forEach(b => b.onclick = ev => {
     const P = S.partner, a = b.dataset.p;
-    if (a === 'date') { if (S.money < 100) return toast('💸 Not enough money!'); if (!useEnergy()) return; addMoney(-100, ev); P.rel = clamp(P.rel + rnd(10, 18)); addStat('happy', 5); toast(pick(['🍝 Candlelit dinner!', '🎡 Ferris wheel kiss!', '🎳 Bowling night!', '🌅 Sunset picnic!'])); }
-    if (a === 'propose') {
+    if (a === 'date') { if (S.money < 100) return toast('💸 Not enough money!'); if (!useEnergy()) return; addMoney(-100, ev); P.rel = clamp(P.rel + rnd(10, 18)); addStat('happy', 5); markYear('love'); toast(pick(['🍝 Candlelit dinner!', '🎡 Ferris wheel kiss!', '🎳 Bowling night!', '🌅 Sunset picnic!'])); }
+    if (a === 'propose') return proposeFlow();
+    if (a === 'propose_old') {
       if (S.money < 1500) return toast('💸 You need $1,500 for a ring!');
       addMoney(-1500);
       if (P.rel >= 60 && Math.random() < .3 + P.rel / 120) { P.status = 'engaged'; log(`💍 Got engaged to ${P.name}!`); confetti(); sfx('win'); modal({ title: '💍 They said YES!', body: `<div class="meet">${avatarSVG(me(), { w: 90 })}<span style="font-size:40px">💞</span>${avatarSVG(npcView(P), { w: 90 })}</div><p>Plan the wedding from here or at the 💒 Chapel in town.</p>`, buttons: [{ t: 'Yay!' }] }); }
       else { P.rel = clamp(P.rel - 15); sfx('bad'); toast('😬 They said "not yet"… (ring refunded $750)'); addMoney(750); }
     }
-    if (a === 'wed') wedding(townHas('chapel'));
+    if (a === 'wed') return wedding();
     if (a === 'baby') {
       if (!useEnergy()) return;
       const chance = S.age < 40 ? .55 : .25;

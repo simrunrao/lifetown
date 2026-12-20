@@ -204,7 +204,7 @@ function applyEvFx(fx) {
   if (fx.rel && S.partner) { S.partner.rel = clamp(S.partner.rel + fx.rel); chips.push(`<span class="${fx.rel > 0 ? 'pos' : 'neg'}">${fx.rel > 0 ? '+' : ''}${fx.rel} 💞 ${esc(S.partner.name.split(' ')[0])}</span>`); }
   if (fx.friends && S.friends.length) { S.friends.forEach(f => f.rel = clamp(f.rel + fx.friends)); chips.push(`<span class="${fx.friends > 0 ? 'pos' : 'neg'}">${fx.friends > 0 ? '+' : ''}${fx.friends} 🤝 friends</span>`); }
   if (fx.newFriend) { const f = npc(); f.rel = 45; S.friends.push(f); chips.push(`<span class="pos">🤝 New friend: ${esc(f.name.split(' ')[0])}</span>`); }
-  if (fx.pet) { S.owned.furn[fx.pet] = (S.owned.furn[fx.pet] || 0) + 1; chips.push(`<span class="pos">🐾 New pet (Home → inventory)</span>`); }
+  if (fx.pet) { if (window.addPet && PET_KINDS[fx.pet]) window.addPet(fx.pet); else S.owned.furn[fx.pet] = (S.owned.furn[fx.pet] || 0) + 1; chips.push(`<span class="pos">🐾 New pet! (💘 Love → Pets)</span>`); }
   if (fx.salaryX && S.job) { S.job.salary = Math.round(S.job.salary * fx.salaryX); if (fx.newJob) { S.job.perf = 50; S.job.years = 0; } chips.push(`<span class="pos">💼 Salary now ${fmt(S.job.salary)}</span>`); }
   if (fx.loseJob && S.job) { S.job = null; chips.push('<span class="neg">📦 Lost your job</span>'); }
   if (fx.flag) S.flags[fx.flag] = 1;

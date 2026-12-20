@@ -111,7 +111,7 @@ const DAY_ACTS = [
   { id: 'tutor', cat: 'earn', e: '🧑‍🏫', n: 'Tutor a student', age: [15, 120], t: 2, pay: [40, 90], minSmarts: 60, r: ['They finally got fractions!'] },
   { id: 'freelance', cat: 'earn', e: '💼', n: 'Freelance gig', age: [18, 120], t: 4, pay: [150, 500], minSmarts: 55, r: ['The client loved it!', 'Delivered ahead of deadline.'] },
 ];
-const hasPet = k => !!S.owned.furn[k] || Object.values(S.home).some(r => r.items.some(i => i.id === k));
+const hasPet = k => (S.pets || []).some(p => p.kind === k) || !!S.owned.furn[k] || Object.values(S.home).some(r => r.items.some(i => i.id === k));
 
 MIGRATIONS.push(() => { S.fridge ||= { egg: 2, milk: 1, flour: 1, bread: 1, cheese: 1 }; S.garden ||= { plots: Array(6).fill(null) }; S.flags.trips ||= {}; S.seeds ||= { lettuce: 2, tomato: 2 }; });
 
@@ -133,6 +133,7 @@ function renderDay(v) {
   const plan = [];
   if (job) plan.push(`<button class="plan ${t.work ? 'done' : ''}" data-do="work"><i>${t.work ? '✅' : job.e}</i><b>${t.work ? 'Worked today' : 'Go to work'}</b><small>${esc(shiftLabel(job))}</small></button>`);
   if (prog) plan.push(`<button class="plan ${t.cls ? 'done' : ''}" data-do="class"><i>${t.cls ? '✅' : prog.e}</i><b>${t.cls ? 'Went to class' : 'Go to class'}</b><small>${prog.n}</small></button>`);
+  if (!prog && S.age >= 5 && S.age < 18) plan.push(`<button class="plan ${t.school ? 'done' : ''}" data-do="school"><i>${t.school ? '✅' : '🏫'}</i><b>${t.school ? 'Went to school' : 'Go to school'}</b><small>${S.age < 14 ? 'Elementary/Middle' : 'High'} school · 6h</small></button>`);
   if (S.age >= 10) plan.push(`<button class="plan ${t.cooked ? 'done' : ''}" data-do="cook"><i>${t.cooked ? '✅' : '🍳'}</i><b>${t.cooked ? 'Dinner done' : 'Cook dinner'}</b><small>${t.cooked ? esc(t.cooked) : fridgeCount() + ' items in the fridge'}</small></button>`);
   plan.push(`<button class="plan sleep" data-do="sleep"><i>🛏️</i><b>Sleep</b><small>${late() || h >= 21 ? 'Bedtime! Wake at 7:00' : 'Skip to tomorrow 7:00'}</small></button>`);
   const g = S.garden.plots;
@@ -140,7 +141,7 @@ function renderDay(v) {
     <div class="card day-hero ${isNight() ? 'night' : ''}"><div class="dh-av bob">${avatarSVG(me(), { w: 84 })}</div>
       <div class="dh-txt"><small>${si.e || ''} ${si.title || ''}</small><h2>${greet}, ${esc(S.name)}!</h2><p class="muted">It's <b>${clockStr()}</b>. ${late() ? 'It\'s really late. Time for bed!' : baby ? 'Your parents planned a cozy day.' : 'What do you want to do today?'}</p></div>
       <div class="plans">${plan.join('')}</div></div>
-    ${S.age >= 10 ? `<div class="card kitchen-card"><div class="kc-head"><h3>🧊 Fridge</h3><div><button class="btn sm" id="groBtn">🛒 Grocery store</button> <button class="btn sm pink" id="cookBtn" ${t.cooked ? 'disabled' : ''}>🍳 Cook</button></div></div>
+    ${S.age >= 10 ? `<div class="card kitchen-card"><div class="kc-head"><h3>🧊 Fridge</h3><div><button class="btn sm" id="groBtn">🛒 Grocery store</button> <button class="btn sm pink" id="cookBtn" ${t.cooked ? 'disabled' : ''}>🍳 Cook</button>${S.age >= 18 && S.money < 300 && S.flags.foodbank !== S.day ? ' <button class="btn sm soft" id="fbBtn">🥫 Food bank</button>' : ''}</div></div>
       <div class="fridge">${Object.entries(S.fridge).filter(([, c]) => c > 0).map(([k, c]) => `<span title="${G[k]?.n || CROPS[k]?.n || k}">${G[k]?.e || CROPS[k]?.e || '❔'}<b>${c}</b></span>`).join('') || '<p class="muted small">Empty! Time for a grocery run.</p>'}</div>
       <p class="muted small">${cookable().length ? `You can make: ${cookable().map(r => r.e + ' ' + r.n).slice(0, 3).join(', ')}${cookable().length > 3 ? '…' : ''}` : 'Buy ingredients to unlock recipes.'}</p></div>` : ''}
     ${S.age >= 5 ? `<div class="card garden-card"><div class="kc-head"><h3>🌱 Garden</h3><div><button class="btn sm" id="waterBtn">💧 Water all</button></div></div>
@@ -153,14 +154,26 @@ function renderDay(v) {
   </div>`;
   const on = (sel, fn) => { const e = v.querySelector(sel); if (e) e.onclick = fn; };
   on('#groBtn', grocery); on('#cookBtn', cookMenu);
-  on('#waterBtn', ev => { let n = 0; S.garden.plots.forEach(p => { if (p && p.w !== S.day && p.g < CROPS[p.c].days) { p.w = S.day; n++; } }); if (!n) return toast('🌱 Nothing needs water right now.'); sfx('pop'); floatText(ev, `💧×${n}`, 'good'); refresh(); });
+  on('#fbBtn', () => { S.flags.foodbank = S.day; ['pasta', 'tomato', 'basil'].forEach(k => S.fridge[k] = (S.fridge[k] || 0) + 1); passTime(60); sfx('pop'); toast('🥫 The food bank gave you pasta, a tomato and basil. Enough for dinner!'); refresh(); });
+  on('#waterBtn', ev => { let n = 0; S.garden.plots.forEach(p => { if (p && p.w !== S.day && p.g < CROPS[p.c].days) { p.w = S.day; n++; } }); if (!n) return toast('🌱 Nothing needs water right now.'); markYear('garden'); sfx('pop'); floatText(ev, `💧×${n}`, 'good'); refresh(); });
   v.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { actCat = b.dataset.cat; sfx('tap'); renderDay(v); });
   v.querySelectorAll('[data-a]').forEach(b => b.onclick = ev => doAct(DAY_ACTS.find(a => a.id === b.dataset.a), ev));
   v.querySelectorAll('[data-v]').forEach(b => b.onclick = () => vacation(VACATIONS.find(d => d.id === b.dataset.v)));
   v.querySelectorAll('[data-plot]').forEach(b => b.onclick = ev => plotClick(+b.dataset.plot, ev));
-  v.querySelectorAll('[data-do]').forEach(b => b.onclick = () => ({ work: () => t.work ? toast('✅ Already worked today!') : goToWork(), class: () => attendClass(), cook: () => t.cooked ? toast('🍽️ You already had dinner.') : cookMenu(), sleep })[b.dataset.do]());
+  v.querySelectorAll('[data-do]').forEach(b => b.onclick = () => ({ work: () => t.work ? toast('✅ Already worked today!') : goToWork(), class: () => attendClass(), school: () => goToSchool(), cook: () => t.cooked ? toast('🍽️ You already had dinner.') : cookMenu(), sleep })[b.dataset.do]());
 }
 
+function goToSchool() {
+  const t = dayState(), h = hourNow();
+  if (t.school) return toast('✅ Already went today!');
+  if (h >= 16 || h < 6) return toast('🏫 School\'s out for the day. Go tomorrow morning!');
+  t.school = 1; passTime(360); markYear('school'); addStat('smarts', rnd(1, 3)); sfx('pop');
+  const r = pick(['📝 Pop quiz! You knew every answer.', '🧪 Science lab: something fizzed.', '⚽ Gym class: you scored a goal!', '🎨 Art class was the best part.', '🍕 Pizza day in the cafeteria!', '😴 History was… long.', '📚 You finished a group project.']);
+  toast(r); log(r);
+  if (S.friends.length) pick(S.friends).rel = clamp(pick(S.friends).rel + 3);
+  if (Math.random() < .25) setTimeout(() => quiz('🏫 Teacher\'s bonus question!'), 500);
+  refresh();
+}
 function doAct(a, ev) {
   const t = dayState(), kid = S.age < 18;
   if (t.acts[a.id]) return;
@@ -170,6 +183,8 @@ function doAct(a, ev) {
   if (cost) addMoney(-cost, ev);
   t.acts[a.id] = 1; S.flags.acts = (S.flags.acts || 0) + 1; passTime(a.t * 60);
   applyFx(a.fx, ev); let r = pick(a.r);
+  markYear({ learn: 'learn', chore: 'productive', earn: 'productive', social: 'friend' }[a.cat] || 'did');
+  if ((a.fx?.health || 0) >= 2) markYear('fit');
   if (a.friends && S.friends.length) S.friends.forEach(f => f.rel = clamp(f.rel + a.friends));
   if (a.pay) { const m = rnd(a.pay[0], a.pay[1]); addMoney(m, ev); r += ` +${fmt(m)}`; }
   if (a.give) { const got = shuffle(GROCERY.filter(g => g.cat === 'produce')).slice(0, a.give); got.forEach(g => S.fridge[g.id] = (S.fridge[g.id] || 0) + 1); r += ` Got ${got.map(g => g.e).join('')}`; }
@@ -202,7 +217,7 @@ function grocery() {
       const kid = S.age < 18; if (!kid && S.money < tot) { toast('💸 Not enough money!'); sfx('bad'); return false; }
       if (!kid) addMoney(-tot);
       Object.entries(cart).forEach(([k, n]) => { if (k.startsWith('seed_')) S.seeds = { ...(S.seeds || {}), [k.slice(5)]: ((S.seeds || {})[k.slice(5)] || 0) + n }; else S.fridge[k] = (S.fridge[k] || 0) + n; });
-      sfx('coin'); toast(`🛍️ Bought ${Object.values(cart).reduce((a, b) => a + b, 0)} items${kid ? ' (Mom paid!)' : ` for ${fmt2(tot)}`}`); log(`🛒 Went grocery shopping.`);
+      sfx('coin'); toast(`🛍️ Bought ${Object.values(cart).reduce((a, b) => a + b, 0)} items${kid ? ' (Mom paid!)' : ` for ${fmt2(tot)}`}`); log(`🛒 Went grocery shopping.`); markYear('groceries');
     } }],
     onOpen: el => {
       const draw = () => {
@@ -267,7 +282,7 @@ function cook(r) {
       const finish = () => {
         const stars = clamp(3 - oops - (heat === 1 ? 0 : heat ? 1 : 2), 0, 3);
         r.need.forEach(k => S.fridge[k]--);
-        const t = dayState(); t.cooked = `${r.e} ${r.n} ${'⭐'.repeat(stars)}`; passTime(60);
+        const t = dayState(); t.cooked = `${r.e} ${r.n} ${'⭐'.repeat(stars)}`; passTime(60); markYear('cook');
         const mult = [.3, .6, 1, 1.4][stars];
         const fx = { health: Math.round(r.h * mult) + 1, happy: Math.round(r.j * mult) };
         applyFx(fx); if (stars === 3) { S.flags.chef3 = 1; confetti(50); sfx('win'); } else sfx(stars ? 'good' : 'bad');
@@ -303,10 +318,10 @@ function plotClick(n, ev) {
     const n2 = rnd(2, 3); S.garden.plots[n] = null; S.flags.harvest = 1;
     if (c.flower) { addStat('happy', 4, ev); const m = n2 * 6; addMoney(m); toast(`${c.e} Harvested ${c.n}! Kept a bouquet and sold the rest for ${fmt(m)}.`); }
     else { S.fridge[p.c] = (S.fridge[p.c] || 0) + n2; floatText(ev, `+${n2} ${c.e}`, 'good'); toast(`${c.e} Harvested ${n2} ${c.n.toLowerCase()}! (In your fridge)`); }
-    sfx('coin'); log(`🧺 Harvested ${c.n.toLowerCase()} from the garden.`); return refresh();
+    sfx('coin'); markYear('garden'); log(`🧺 Harvested ${c.n.toLowerCase()} from the garden.`); return refresh();
   }
   if (p.w === S.day) return toast(`💧 ${c.n} already watered today. It grows overnight!`);
-  p.w = S.day; sfx('pop'); floatText(ev, '💧', 'good'); refresh();
+  p.w = S.day; markYear('garden'); sfx('pop'); floatText(ev, '💧', 'good'); refresh();
 }
 function gardenNewDay() {
   const rainy = window.weatherOf?.(S.day - 1) === 'rain';
@@ -369,7 +384,7 @@ function trip(d) {
 const _prevNewDay = window.onNewDay || (typeof onNewDay === 'function' ? onNewDay : null);
 window.onNewDay = () => {
   _prevNewDay?.(); gardenNewDay();
-  if (!onVacation && S.age >= 8 && Math.random() < .22 && window.lifeEvent) setTimeout(() => window.lifeEvent(), 1500);
+  if (!onVacation && !S.jail && S.age >= 8 && Math.random() < .22 && window.lifeEvent) setTimeout(() => window.lifeEvent(), 1500);
   if (tab === 'day') renderView();
 };
 window.renderDay = renderDay;
