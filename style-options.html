@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lifetown — character style options</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Fredoka,ui-rounded,system-ui,sans-serif;color:#4a2f3f;background:linear-gradient(160deg,#ffe9f2,#fff4e4 50%,#eae4ff);padding:24px}
+h1{text-align:center;color:#ff7fae;margin:0 0 4px;font-size:34px}.sub{text-align:center;color:#9b7c8c;margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:20px;max-width:1240px;margin:0 auto}
+.card{background:#fff;border-radius:26px;padding:18px 20px;box-shadow:0 10px 30px #c76b9433}
+.card h2{margin:0;font-size:24px}.card h2 span{display:inline-block;background:#ff7fae;color:#fff;border-radius:10px;padding:0 10px;margin-right:8px}
+.card p{margin:4px 0 12px;color:#9b7c8c;font-size:14px}
+.stage{height:250px;border-radius:20px;background:radial-gradient(ellipse at 50% 100%,#ffd0e1 0 35%,transparent 36%),linear-gradient(#f3eeff,#fff3f8);display:flex;align-items:flex-end;justify-content:center;gap:18px;padding-bottom:14px;overflow:hidden;position:relative}
+.card.night .stage{background:radial-gradient(ellipse at 50% 100%,#8d6fc0 0 35%,transparent 36%),linear-gradient(#2d2563,#6a4c93)}
+.fig{display:flex;flex-direction:column;align-items:center;font-size:11px;color:#b08ca0}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btns button{border:2px solid #f6d2e1;background:#fff;border-radius:99px;padding:6px 14px;font:600 14px Fredoka,sans-serif;color:#4a2f3f;cursor:pointer}
+.btns button:hover{border-color:#ff7fae}.btns .tag{margin-left:auto;align-self:center;color:#9b7c8c;font-size:13px}
+.controls{max-width:1240px;margin:0 auto 18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.controls button{border:none;border-radius:99px;padding:8px 16px;font:600 14px Fredoka;background:#fff;box-shadow:0 3px 0 #e8c5d5;cursor:pointer;color:#4a2f3f}
+/* ---- shared animation hooks ---- */
+svg{overflow:visible;display:block}
+.blink{animation:blink 4.2s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.breathe{animation:breathe 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes breathe{50%{transform:scaleY(1.025)}}
+.sway{animation:sway 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+@keyframes sway{50%{transform:rotate(2.5deg)}}
+.bobhead{animation:bobh 3.2s ease-in-out infinite}@keyframes bobh{50%{transform:translateY(1.2px)}}
+.legL,.legR,.armL,.armR{transform-box:fill-box;transform-origin:50% 0}
+.walk .legL{animation:stepA .5s ease-in-out infinite alternate}.walk .legR{animation:stepA .5s ease-in-out infinite alternate-reverse}
+.walk .armL{animation:stepA .5s ease-in-out infinite alternate-reverse}.walk .armR{animation:stepA .5s ease-in-out infinite alternate}
+.walk .whole{animation:walkbob .25s ease-in-out infinite alternate}
+@keyframes stepA{from{transform:rotate(14deg)}to{transform:rotate(-14deg)}}@keyframes walkbob{to{transform:translateY(-3px)}}
+.wave .armR{animation:wave .35s ease-in-out 6 alternate;transform-origin:50% 8%}
+@keyframes wave{from{transform:rotate(-150deg)}to{transform:rotate(-110deg)}}
+.jump .whole{animation:jump .7s cubic-bezier(.3,1.6,.5,1) 2}
+@keyframes jump{30%{transform:translateY(-34px) scale(.96,1.04)}60%{transform:translateY(0) scale(1.06,.92)}}
+.pix .whole{shape-rendering:crispEdges}.pix.walk .whole{animation:pixstep .3s steps(1) infinite}
+@keyframes pixstep{50%{transform:translateY(-4px)}}
+.sparkle{animation:tw 1.4s infinite alternate}@keyframes tw{from{opacity:.3}to{opacity:1}}
+</style></head><body>
+<h1>Pick a character style ✨</h1>
+<p class="sub">Each one blinks, breathes and sways on its own. Try the buttons to see walking, waving and jumping. Shown as baby · kid · adult.</p>
+<div class="controls"><button id="shuffle">🎲 Shuffle looks</button><button id="night">🌙 Toggle night</button></div>
+<div class="grid" id="grid"></div>
+<script>
+const SK=['#ffe3cc','#f7cba6','#e2a97f','#c68654','#95603b','#6b4329'],HC=['#2b1d16','#5a3825','#a0522d','#e8c170','#ff8fb7','#a78bdb','#5aa0e6'],TOPS=['#ff9ec4','#b9a3ec','#9fe3c8','#ffd36e','#8fc9ff','#ffb38a'],BOT=['#4f73b3','#ff9ec4','#2b2b33','#f3eee2','#c0504d'];
+const pk=a=>a[Math.floor(Math.random()*a.length)];
+let L={skin:'#f7cba6',hair:'#5a3825',eye:'#3b2a20',top:'#ff9ec4',bot:'#4f73b3',shoe:'#ffffff'};
+const shade=(hex,p)=>{let n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(v+(p<0?v*p:(255-v)*p))));return'#'+((1<<24)|(f(r)<<16)|(f(g)<<8)|f(b)).toString(16).slice(1)};
+let U=0;
+
+/* ============ A · SOFT CHIBI ============ */
+function chibi(c,st){const id='c'+(++U),s={baby:.55,kid:.75,adult:1}[st],baby=st==='baby';
+ const top=baby?'#cfe8ff':c.top,bot=baby?'#cfe8ff':c.bot;
+ let g=`<defs><radialGradient id="${id}h" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="${shade(c.skin,.25)}"/><stop offset="1" stop-color="${c.skin}"/></radialGradient>
+ <linearGradient id="${id}hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c.hair,.25)}"/><stop offset="1" stop-color="${c.hair}"/></linearGradient>
+ <linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(top,.2)}"/><stop offset="1" stop-color="${top}"/></linearGradient></defs>`;
+ g+=`<ellipse cx="60" cy="166" rx="30" ry="5" fill="#0002"/><g transform="translate(${60*(1-s)} ${168*(1-s)}) scale(${s})"><g class="whole">`;
+ if(!baby)g+=`<path class="sway" d="M28,52 C22,96 30,118 40,124 L80,124 C90,118 98,96 92,52Z" fill="url(#${id}hair)"/>`;
+ g+=`<g class="legL"><rect x="45" y="128" width="13" height="30" rx="6.5" fill="${bot}"/><ellipse cx="51" cy="160" rx="9" ry="6" fill="${baby?'#fff':c.shoe}" stroke="#0001"/></g>
+ <g class="legR"><rect x="62" y="128" width="13" height="30" rx="6.5" fill="${bot}"/><ellipse cx="69" cy="160" rx="9" ry="6" fill="${baby?'#fff':c.shoe}" stroke="#0001"/></g>
+ <g class="armL"><rect x="33" y="98" width="11" height="28" rx="5.5" fill="url(#${id}t)" transform="rotate(14 38 98)"/><circle cx="32" cy="125" r="6" fill="${c.skin}"/></g>
+ <g class="armR"><rect x="76" y="98" width="11" height="28" rx="5.5" fill="url(#${id}t)" transform="rotate(-14 82 98)"/><circle cx="88" cy="125" r="6" fill="${c.skin}"/></g>
+ <g class="breathe"><path d="M40,104 Q40,92 52,92 L68,92 Q80,92 80,104 L82,134 Q60,142 38,134Z" fill="url(#${id}t)"/><path d="M50,93 Q60,101 70,93" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/></g>
+ <g class="bobhead"><circle cx="60" cy="56" r="36" fill="url(#${id}h)"/>
+ <g class="blink"><ellipse cx="47" cy="60" rx="6" ry="8" fill="${c.eye}"/><ellipse cx="73" cy="60" rx="6" ry="8" fill="${c.eye}"/>
+ <circle cx="49" cy="56.5" r="2.6" fill="#fff"/><circle cx="75" cy="56.5" r="2.6" fill="#fff"/><circle cx="45.5" cy="63" r="1.2" fill="#fff"/><circle cx="71.5" cy="63" r="1.2" fill="#fff"/></g>
+ <path d="M40,52 Q44,49 49,51 M71,51 Q76,49 80,52" stroke="${shade(c.hair,-.2)}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+ <ellipse cx="38" cy="70" rx="6.5" ry="3.6" fill="#ff8fab" opacity=".45"/><ellipse cx="82" cy="70" rx="6.5" ry="3.6" fill="#ff8fab" opacity=".45"/>
+ <path d="M55,71 Q60,76 65,71" stroke="#8a4a4a" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+ if(baby)g+=`<path d="M58,22 C52,10 68,8 64,18" fill="none" stroke="${c.hair}" stroke-width="3.5" stroke-linecap="round"/><circle cx="60" cy="82" r="4" fill="#ffd6e0" stroke="#ff9ab4"/>`;
+ else g+=`<path d="M24,56 C20,10 100,10 96,56 C90,36 78,30 66,32 C60,40 46,44 30,46 C27,49 25,52 24,56Z" fill="url(#${id}hair)"/><path d="M40,24 Q56,16 74,22" stroke="#fff" stroke-width="3" opacity=".35" fill="none" stroke-linecap="round"/><circle cx="88" cy="32" r="6" fill="#ff6f9c"/><circle cx="96" cy="30" r="5" fill="#ff6f9c"/><circle cx="92" cy="31" r="3" fill="#fff" opacity=".7"/>`;
+ return `<svg viewBox="0 0 120 172" width="${st==='adult'?150:st==='kid'?150:150}">${g}</g></g></g></svg>`;}
+
+/* ============ B · PASTEL DOLL (fashion-sketch proportions) ============ */
+function doll(c,st){const id='d'+(++U),s={baby:.42,kid:.66,adult:1}[st],baby=st==='baby',hs={baby:1.9,kid:1.35,adult:1}[st];
+ const top=baby?'#e6dcff':c.top;
+ let g=`<defs><linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${shade(c.skin,-.08)}"/><stop offset=".5" stop-color="${shade(c.skin,.12)}"/><stop offset="1" stop-color="${shade(c.skin,-.1)}"/></linearGradient>
+ <linearGradient id="${id}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(top,.25)}"/><stop offset="1" stop-color="${shade(top,-.12)}"/></linearGradient>
+ <linearGradient id="${id}hr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shade(c.hair,.3)}"/><stop offset=".6" stop-color="${c.hair}"/><stop offset="1" stop-color="${shade(c.hair,-.25)}"/></linearGradient></defs>`;
+ g+=`<ellipse cx="50" cy="196" rx="20" ry="3.5" fill="#0002"/><g transform="translate(${50*(1-s)} ${196*(1-s)}) scale(${s})"><g class="whole">`;
+ const head=`<g class="bobhead" transform="translate(50 46) scale(${hs}) translate(-50 -46)">
+   <rect x="46.5" y="36" width="7" height="12" rx="3" fill="${shade(c.skin,-.06)}"/>
+   <ellipse cx="50" cy="26" rx="13.5" ry="15.5" fill="url(#${id}s)"/>
+   <g class="blink"><path d="M41.5,27 Q44.5,24.5 47.5,27 Q44.5,29 41.5,27Z" fill="${c.eye}"/><path d="M52.5,27 Q55.5,24.5 58.5,27 Q55.5,29 52.5,27Z" fill="${c.eye}"/><circle cx="45" cy="26.4" r=".7" fill="#fff"/><circle cx="56" cy="26.4" r=".7" fill="#fff"/></g>
+   <path d="M40.8,25.6 Q44.5,22.6 48,25.4 M52,25.4 Q55.5,22.6 59.2,25.6" stroke="#3a2530" stroke-width=".9" fill="none"/>
+   <path d="M41,22 Q44.5,20.5 47.5,21.6 M52.5,21.6 Q55.5,20.5 59,22" stroke="${shade(c.hair,-.2)}" stroke-width=".9" fill="none" stroke-linecap="round"/>
+   <path d="M49.6,30 L49,32.6 L50.6,32.6" stroke="${shade(c.skin,-.25)}" stroke-width=".6" fill="none"/>
+   <path d="M47,35 Q50,36.8 53,35 Q50,35.6 47,35Z" fill="#e0607e"/><ellipse cx="42.5" cy="31.5" rx="3" ry="1.6" fill="#ff8fab" opacity=".35"/><ellipse cx="57.5" cy="31.5" rx="3" ry="1.6" fill="#ff8fab" opacity=".35"/>
+   ${baby?`<path d="M49,11 C46,4 55,3 52,9" fill="none" stroke="${c.hair}" stroke-width="2" stroke-linecap="round"/>`:`<path d="M36,28 C33,4 67,4 64,28 C61,18 56,13 49,13 C47,19 41,22 36,28Z" fill="url(#${id}hr)"/><path d="M43,10 Q50,7 57,10" stroke="#fff" stroke-width="1.4" opacity=".4" fill="none"/>`}
+ </g>`;
+ if(!baby)g+=`<g transform="translate(50 46) scale(${hs}) translate(-50 -46)"><path class="sway" d="M33,24 C26,60 30,88 24,104 C36,100 42,92 44,80 L56,80 C58,92 64,100 76,104 C70,88 74,60 67,24Z" fill="url(#${id}hr)"/></g>`;
+ g+=`<g class="legL"><path d="M44,112 L41,180 L46,180 L49,112Z" fill="url(#${id}s)"/>${baby?'':`<path d="M38,180 L47,180 L47,186 L37,186Q35,183 38,180Z" fill="${c.shoe==='#ffffff'?'#ff7fa3':c.shoe}"/>`}</g>
+ <g class="legR"><path d="M51,112 L54,180 L59,180 L56,112Z" fill="url(#${id}s)"/>${baby?'':`<path d="M53,180 L62,180 Q65,183 63,186 L53,186Z" fill="${c.shoe==='#ffffff'?'#ff7fa3':c.shoe}"/>`}</g>
+ <g class="armL"><path d="M37,56 Q33,80 31,104" stroke="url(#${id}s)" stroke-width="5.5" fill="none" stroke-linecap="round"/></g>
+ <g class="armR"><path d="M63,56 Q67,80 69,104" stroke="url(#${id}s)" stroke-width="5.5" fill="none" stroke-linecap="round"/></g>
+ <g class="breathe"><path d="M38,54 Q50,50 62,54 L60,84 Q50,88 40,84Z" fill="url(#${id}d)"/>
+ <path class="sway" d="M40,82 Q50,86 60,82 L74,128 Q50,136 26,128Z" fill="url(#${id}d)"/><path d="M40,82 Q50,86 60,82" stroke="#fff" stroke-width="2.4" fill="none" opacity=".7"/>
+ <path d="M44,90 L38,126 M50,90 L50,130 M56,90 L62,126" stroke="#fff" stroke-width=".8" opacity=".35"/>
+ <path d="M42,54 Q50,61 58,54" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8"/><circle cx="50" cy="60" r="1.4" fill="#fff"/></g>`+head;
+ return `<svg viewBox="0 0 100 200" width="${st==='adult'?118:st==='kid'?118:118}">${g}</g></g></g></svg>`;}
+
+/* ============ C · STICKER POP (flat + white outline) ============ */
+function sticker(c,st){const s={baby:.55,kid:.76,adult:1}[st],baby=st==='baby',O='stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round"';
+ const top=baby?'#ffe08a':c.top,bot=baby?'#ffe08a':c.bot;
+ let g=`<ellipse cx="60" cy="166" rx="28" ry="5" fill="#0002"/><g transform="translate(${60*(1-s)} ${168*(1-s)}) scale(${s})" style="filter:drop-shadow(0 3px 0 #0000001f)"><g class="whole">`;
+ g+=`<g class="legL"><path d="M47,124 L47,152 Q47,160 55,160 L57,160 L57,124Z" fill="${bot}" ${O}/><rect x="42" y="152" width="16" height="9" rx="4.5" fill="${baby?'#fff':c.shoe==='#ffffff'?'#ffffff':c.shoe}" ${O}/></g>
+ <g class="legR"><path d="M63,124 L63,160 L65,160 Q73,160 73,152 L73,124Z" fill="${bot}" ${O}/><rect x="62" y="152" width="16" height="9" rx="4.5" fill="${baby?'#fff':c.shoe}" ${O}/></g>
+ <g class="armL"><path d="M38,96 Q26,108 30,124" stroke="${top}" stroke-width="11" fill="none" stroke-linecap="round"/><circle cx="30" cy="125" r="5.5" fill="${c.skin}"/></g>
+ <g class="armR"><path d="M82,96 Q94,108 90,124" stroke="${top}" stroke-width="11" fill="none" stroke-linecap="round"/><circle cx="90" cy="125" r="5.5" fill="${c.skin}"/></g>
+ <g class="breathe"><path d="M36,100 Q36,88 60,88 Q84,88 84,100 L86,128 Q60,136 34,128Z" fill="${top}" ${O}/><circle cx="60" cy="108" r="6" fill="#fff" opacity=".85"/><path d="M57,108 l2,2 l4,-4" stroke="${top}" stroke-width="2" fill="none"/></g>
+ <g class="bobhead">${baby?'':`<path class="sway" d="M26,50 Q24,92 36,98 L84,98 Q96,92 94,50Z" fill="${c.hair}" ${O}/>`}
+ <rect x="26" y="20" width="68" height="66" rx="32" fill="${c.skin}" ${O}/>
+ <g class="blink"><circle cx="47" cy="58" r="4.6" fill="#2b1d26"/><circle cx="73" cy="58" r="4.6" fill="#2b1d26"/><circle cx="48.6" cy="56.4" r="1.5" fill="#fff"/><circle cx="74.6" cy="56.4" r="1.5" fill="#fff"/></g>
+ <circle cx="39" cy="68" r="5" fill="#ff7f9f" opacity=".55"/><circle cx="81" cy="68" r="5" fill="#ff7f9f" opacity=".55"/>
+ <path d="M55,67 Q57.5,71 60,67 Q62.5,71 65,67" stroke="#2b1d26" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+ g+=baby?`<path d="M57,22 Q54,10 64,12" fill="none" stroke="${c.hair}" stroke-width="5" stroke-linecap="round"/>`
+   :`<path d="M25,52 Q22,14 60,14 Q98,14 95,52 Q86,36 76,34 Q72,42 60,40 Q48,42 44,34 Q34,36 25,52Z" fill="${c.hair}" ${O}/><path d="M82,18 l4,-8 l4,8 l-4,3Z" fill="#ffd36e" class="sparkle"/>`;
+ return `<svg viewBox="0 0 120 172" width="150">${g}</g></g></g></svg>`;}
+
+/* ============ D · COZY PIXEL (16-bit) ============ */
+function pixel(c,st){const baby=st==='baby';
+ const top=baby?'#cfe8ff':c.top,bot=baby?'#cfe8ff':c.bot;
+ const P={'.':null,K:'#3a2530',S:c.skin,s:shade(c.skin,-.18),H:c.hair,h:shade(c.hair,.3),E:c.eye,W:'#ffffff',B:'#ff8fab',T:top,t:shade(top,-.18),L:bot,l:shade(bot,-.2),F:baby?'#ffffff':c.shoe,M:'#c4526a'};
+ const adult=[
+ '....KKKKKKK.....','...KHhhhhHHK....','..KHhHHHHHHHK...','..KHHHHHHHHHK...','.KHHSSSSSSSHHK..','.KHSSSSSSSSSHK..','.KHSWESSSWESHK..','.KHSEESSSEESHK..','.KHBSSSSSSSBHK..','.KHHSSSMSSSHHK..','.KHHKSSSSSKHHK..','.KHHKKKKKKKHHK..',
+ '..KKTTTTTTTKK...','.KSKTTTTTTTKSK..','.KSKTtTTTtTKSK..','.KSKTTTTTTTKSK..','..KKLLLLLLLKK...','...KLLLKLLLK....','...KLlLKLlLK....','...KLLLKLLLK....','...KSSSKSSSK....','...KFFFKFFFK....','..KFFFK.KFFFK...','..KKKK...KKKK...'];
+ const babyMap=[
+ '................','................','.....KKKKKK.....','....KSSSSSSK....','...KSSSHSSSSK...','...KSWESSWESK...','...KSEESSEESK...','...KBSSMMSSBK...','....KSSSSSSK....','.....KKKKKK.....','....KTTTTTTK....','...KSKTTTTKSK...','...KSKTTTTKSK...','....KTTTTTTK....','....KTTKKTTK....','....KFFK.KFFK...','....KKK...KKK...'];
+ const map=baby?babyMap:adult,px=6.2,w=16*px,hgt=map.length*px;
+ let r='';map.forEach((row,y)=>[...row].forEach((ch,x)=>{const col=P[ch];if(col)r+=`<rect x="${x*px}" y="${y*px}" width="${px+.3}" height="${px+.3}" fill="${col}"/>`;}));
+ const scale=st==='kid'?.8:1;
+ // eye blink: overlay rects that show briefly
+ const ey=baby?5:6, eyes=baby?[[5,ey],[9,ey]]:[[4,ey],[9,ey]];
+ const blink=eyes.map(([x,y])=>`<rect x="${x*px}" y="${y*px}" width="${2*px}" height="${2*px}" fill="${c.skin}"/><rect x="${x*px}" y="${(y+1)*px}" width="${2*px}" height="${px*.6}" fill="#3a2530"/>`).join('');
+ return `<svg viewBox="-10 -10 ${w+20} ${hgt+20}" width="${(baby?100:118)*scale}" style="image-rendering:pixelated"><ellipse cx="${w/2}" cy="${hgt+4}" rx="${w/2.6}" ry="4" fill="#0002"/><g class="whole">${r}<g style="opacity:0;animation:pixblink 4s steps(1) infinite">${blink}</g></g></svg>`;}
+
+const STYLES=[
+ {id:'A',n:'Soft Chibi',d:'Big round head, sparkly anime eyes, soft gradient shading, hair clip. The cutest and most "cozy game" look.',f:chibi},
+ {id:'B',n:'Pastel Doll',d:'Taller, fashion-sketch proportions with flowing hair, shaded skirts and heels. Best for showing off outfits.',f:doll},
+ {id:'C',n:'Sticker Pop',d:'Flat colors with thick white sticker outlines and dot eyes. Bold, playful and clear even when tiny in town.',f:sticker},
+ {id:'D',n:'Cozy Pixel',d:'Retro 16-bit pixel art with chunky outlines and step-bounce walking. Nostalgic and charming.',f:pixel},
+];
+function render(){document.getElementById('grid').innerHTML=STYLES.map(s=>`<div class="card ${document.body.dataset.night?'night':''} ${s.id==='D'?'pixcard':''}" data-s="${s.id}"><h2><span>${s.id}</span>${s.n}</h2><p>${s.d}</p>
+ <div class="stage">${['baby','kid','adult'].map(st=>`<div class="fig ${s.id==='D'?'pix':''}">${s.f(L,st)}</div>`).join('')}</div>
+ <div class="btns"><button data-a="walk">🚶 Walk</button><button data-a="wave">👋 Wave</button><button data-a="jump">🎉 Jump</button><span class="tag">Option ${s.id}</span></div></div>`).join('');}
+document.getElementById('grid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const card=b.closest('.card'),a=b.dataset.a;
+ card.querySelectorAll('.fig').forEach(f=>{f.classList.remove('walk','wave','jump');void f.offsetWidth;f.classList.add(a);clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove(a),a==='walk'?3000:2200);});};
+document.getElementById('shuffle').onclick=()=>{L={skin:pk(SK),hair:pk(HC),eye:pk(['#3b2a20','#2e6fbf','#3a8f5c','#6a4c93']),top:pk(TOPS),bot:pk(BOT),shoe:pk(['#ffffff','#d7263d','#8a5a3b','#ffd23f'])};render();};
+document.getElementById('night').onclick=()=>{document.body.dataset.night=document.body.dataset.night?'':'1';render();};
+const st=document.createElement('style');st.textContent='@keyframes pixblink{0%,95%{opacity:0}96%,98%{opacity:1}99%{opacity:0}}';document.head.appendChild(st);
+render();
+</script></body></html>
