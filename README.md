@@ -4,14 +4,28 @@ A cozy life-sim + town builder in the browser. Start as a baby, grow up, go to s
 get a job, fall in love, have kids, and spend your income building a town and decorating your home.
 Surprise trivia quizzes pop up for a chance to win cash, rare outfits, rare furniture and exclusive buildings.
 
+Also included:
+- Cozy pixel-art characters
+- Real friends you add by email or phone, who show up walking around your town and can send each other gifts
+- A daily gift streak
+- A bucket list of life goals that pay out rewards
+- Seasons and weather
+- A photo booth that saves PNGs
+- Background music: built-in chiptunes, or your own Spotify playlists
+
 Plain HTML/CSS/JS with no build step and no dependencies.
 
 ## Files
 - `index.html`: the screens (login, character creation, game)
 - `style.css`: all styling and animations
 - `data.js`: outfits, furniture, buildings, jobs, foods, trivia questions (add more here!)
-- `avatar.js`: SVG drawing for characters and buildings
+- `pixel.js`: pixel-art characters
+- `avatar.js`: building drawings
 - `game.js`: game logic, saving, login
+- `social.js`: real friends, friend requests, gifts
+- `extras.js`: daily gifts, bucket list, seasons/weather, photo booth
+- `music.js`: chiptune player and Spotify connection
+- `config.js`: your Supabase keys and Spotify Client ID
 
 ## Run locally
 Open `index.html` in a browser, or run `npx serve .` in this folder.
@@ -40,3 +54,21 @@ One-time setup (about 5 minutes, free tier is fine):
 How saving works: every change saves instantly to the browser, then syncs to Supabase about 1.5 seconds
 later (and again when the tab is hidden or closed). When a player logs in, the newer copy wins.
 If Supabase can't be reached, the player sees a notice and the game keeps a copy on the device and retries.
+
+## Real friends (add by email or phone)
+Run `supabase-friends.sql` in the **SQL Editor** once, the same way you ran `supabase.sql`.
+This creates player profiles, friend requests and gifts. Every table is locked down: a player can only
+see their own contact info, and searching for someone returns only a match on their exact email or phone number.
+If nobody matches, the game offers to send an invite by text, email or share link.
+
+## Spotify background music (optional)
+The built-in chiptunes and pasting any Spotify link work with no setup. To let players pick from
+**their own** playlists:
+1. Go to developer.spotify.com → **Dashboard → Create app**. For "Which API/SDKs" tick **Web API**.
+2. Add a **Redirect URI** that exactly matches your game address with a trailing slash,
+   for example `https://lifetown.vercel.app/`.
+3. Copy the app's **Client ID** into `SPOTIFY_CLIENT_ID` in `config.js`. There is no secret to set: the game uses PKCE.
+4. New Spotify apps start in development mode, which only lets people you add under
+   **User Management** (up to 25) connect. To open it to everyone, request an extension from Spotify.
+
+Full songs play for players who are logged in to Spotify in that browser. Everyone else hears 30-second previews.

@@ -7,4 +7,10 @@
 window.LIFETOWN_CONFIG = {
   SUPABASE_URL: 'https://iyabgnawiszomdjxeofb.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_9Q18Ak1njh4M1DviwPeWiQ_KDOT3DS9',
+
+  /* Spotify "Connect" button: create an app at developer.spotify.com/dashboard,
+     add your site URL (e.g. https://lifetown.vercel.app/) as a Redirect URI,
+     and paste the app's Client ID here. Leave empty to hide the button
+     (players can still paste Spotify links). */
+  SPOTIFY_CLIENT_ID: '',
 };

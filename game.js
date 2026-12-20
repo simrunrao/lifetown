@@ -69,7 +69,7 @@ async function flushCloud() {
     cloudDirty = true; console.error('Cloud save failed', error);
     if (!cloudWarned) { cloudWarned = true; toast('☁️ Cloud save failed — your progress is kept on this device and will retry.'); }
     cloudTimer = setTimeout(flushCloud, 10000);
-  } else { cloudWarned = false; blinkSave(); }
+  } else { cloudWarned = false; blinkSave(); window.syncProfile?.(); }
 }
 function loadLocal(u) { try { return JSON.parse(localStorage.getItem(cacheKey(u))); } catch (e) { return null; } }
 async function loadSave(u) {
@@ -148,6 +148,7 @@ async function startSession(u) {
 async function logout() {
   if (S) { saveLocal(); cloudDirty = true; await flushCloud(); }
   if (CLOUD) await sb.auth.signOut(); else localStorage.removeItem(SESSION_KEY);
+  window.stopMusic?.(); window.REAL_FRIENDS = [];
   USER = null; S = null;
   $('#modalRoot').innerHTML = ''; mq.length = 0; modalOpen = false;
   showScreen('auth');
@@ -210,13 +211,13 @@ function newLife(name, town, look, inherit) {
       bedroom: { wall: 'cream', floor: 'wood', items: [{ id: 'bed', x: 1, y: 0 }, { id: 'lamp', x: 3, y: 0 }] },
       kitchen: { wall: 'cream', floor: 'tile', items: [{ id: 'fridge', x: 0, y: 0 }, { id: 'cooking', x: 1, y: 0 }, { id: 'chair', x: 3, y: 2 }] },
     },
-    log: [], trivia: { right: 0, wrong: 0, streak: 0, best: 0 }, clock: 7 * 60, pos: { x: 2, y: 2 }, used: {}, retired: false,
+    log: [], trivia: { right: 0, wrong: 0, streak: 0, best: 0 }, goals: {}, flags: {}, daily: inherit?.daily || { last: '', streak: 0 }, day: inherit?.day || 0, clock: 7 * 60, pos: { x: 2, y: 2 }, used: {}, retired: false,
   };
   if (inherit) { s.owned = inherit.owned; s.outfit = { ...STARTER_OUTFIT }; s.trivia = inherit.trivia; }
   s.log.push({ a: 0, t: `👶 Born in ${town}${inherit ? ` (generation ${s.gen})` : ''}.` });
   return s;
 }
-function migrate() { S.owned.bldg ||= {}; S.used ||= {}; S.trivia ||= { right: 0, wrong: 0, streak: 0, best: 0 }; }
+function migrate() { S.goals ||= {}; S.flags ||= {}; S.daily ||= { last: '', streak: 0 }; S.day ||= 0; S.owned.bldg ||= {}; S.used ||= {}; S.trivia ||= { right: 0, wrong: 0, streak: 0, best: 0 }; }
 
 /* ================= HELPERS ================= */
 const stage = () => stageOf(S.age).id;
@@ -305,10 +306,12 @@ function renderHUD() {
     <div class="hud-money ${S.money < 0 ? 'neg' : ''}">💰 ${fmt(S.money)}</div>
     <div class="hud-stats">${bar('happy')}${bar('health')}${bar('smarts')}${bar('looks')}</div>
     <div class="hud-energy" title="Energy (actions left this year)">${'⚡'.repeat(S.energy)}<span class="spent">${'⚡'.repeat(MAX_ENERGY - S.energy)}</span></div>
-    <div class="hud-clock">${isNight() ? '🌙' : '☀️'} <span id="clock">${clockStr()}</span></div>
+    <div class="hud-clock" title="${window.seasonInfo?.().title || ''}">${window.seasonInfo?.().e || ''} ${isNight() ? '🌙' : '☀️'} <span id="clock">${clockStr()}</span></div>
     <div class="hud-btns"><span id="saveDot" title="Saved">💾</span>
-      <button class="icon-btn" id="muteBtn" title="Sound">${muted ? '🔇' : '🔊'}</button>
+      <button class="icon-btn" id="musicBtn" title="Music">🎵</button>
+      <button class="icon-btn" id="muteBtn" title="Sound effects">${muted ? '🔇' : '🔊'}</button>
       <button class="icon-btn" id="logoutBtn" title="Log out">🚪</button></div>`;
+  $('#musicBtn').onclick = () => window.openMusic?.();
   $('#muteBtn').onclick = () => { muted = !muted; localStorage.setItem('lifetown_muted', muted ? '1' : '0'); renderHUD(); };
   $('#logoutBtn').onclick = () => modal({ title: 'Log out?', body: '<p>Your progress is saved.</p>', buttons: [{ t: 'Stay' }, { t: 'Log out', cls: 'pink', fn: () => { setTimeout(logout, 0); } }] });
 }
@@ -320,12 +323,12 @@ function go(t) {
   $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
   renderView();
 }
-function enterGame() { showScreen('game'); renderHUD(); go('life'); scheduleQuiz(); }
-function refresh() { if (!S) return; renderHUD(); renderView(); save(); }
+function enterGame() { showScreen('game'); renderHUD(); go('life'); scheduleQuiz(); window.onEnterGame?.(); }
+function refresh() { if (!S) return; window.checkGoals?.(); renderHUD(); renderView(); save(); }
 function renderView() {
   stopTownLoop();
   const v = $('#view'); v.className = 'view-' + tab;
-  ({ life: renderLife, town: renderTown, home: renderHome, wardrobe: renderWardrobe, shop: renderShop, people: renderPeople, career: renderCareer })[tab](v);
+  ({ life: renderLife, town: renderTown, home: renderHome, wardrobe: renderWardrobe, shop: renderShop, people: renderPeople, career: renderCareer, goals: v => window.renderGoals(v) })[tab](v);
 }
 
 /* ================= LIFE TAB ================= */
@@ -352,7 +355,7 @@ const ACTS = {
     { e: '🏋️', n: 'Gym', f: at => { addStat('health', rnd(3, 6), at); addStat('looks', rnd(1, 3)); return 'Gains!'; } },
     { e: '🧘', n: 'Meditate', f: at => { addStat('happy', rnd(3, 6), at); return 'Inner peace achieved (for now).'; } },
     { e: '💆', n: 'Spa day $150', f: at => { if (S.money < 150) return false; addMoney(-150, at); addStat('looks', rnd(3, 6)); addStat('happy', 4); return 'Cucumber slices and fluffy robes.'; } },
-    { e: '✈️', n: 'Vacation $2k', f: at => { if (S.money < 2000) return false; addMoney(-2000, at); addStat('happy', rnd(10, 18)); addStat('health', 3); return pick(['You saw the northern lights!', 'Beach days and coconut drinks.', 'You ate your way through a new city.']); } },
+    { e: '✈️', n: 'Vacation $2k', f: at => { if (S.money < 2000) return false; addMoney(-2000, at); addStat('happy', rnd(10, 18)); addStat('health', 3); S.flags.vacation = 1; return pick(['You saw the northern lights!', 'Beach days and coconut drinks.', 'You ate your way through a new city.']); } },
   ],
   elder: [
     { e: '🌻', n: 'Garden', f: at => { addStat('happy', rnd(3, 6), at); addStat('health', 1); return 'Your tomatoes are the envy of the street.'; } },
@@ -603,7 +606,7 @@ function legacy() {
      <p>${esc(S.townName)} lives on. Your town, home and closet pass to the next generation${kid ? `, along with ${fmt(Math.max(0, S.money))} to <b>${esc(kid.name)}</b>` : ', along with half your savings'}.</p>`,
     buttons: [{
       t: kid ? `Continue as ${esc(kid.name)} 👶➡️🧑` : 'Begin a new life 👶', cls: 'pink', fn: () => {
-        const inherit = { town: S.town, home: S.home, owned: S.owned, trivia: S.trivia, gen: S.gen, money: kid ? Math.max(0, S.money) : Math.max(0, Math.round(S.money / 2)), townName: S.townName };
+        const inherit = { town: S.town, home: S.home, owned: S.owned, trivia: S.trivia, gen: S.gen, daily: S.daily, day: S.day, money: kid ? Math.max(0, S.money) : Math.max(0, Math.round(S.money / 2)), townName: S.townName };
         if (kid) {
           const ns = newLife(kid.name, S.townName, kid.look, inherit);
           ns.fam = S.fam; ns.age = S.age - kid.born; ns.parents = { mom: S.name + ' ' + S.fam, dad: S.partner?.name || 'unknown' };
@@ -628,6 +631,7 @@ function ensureNPCs() {
   const n = 5;
   for (let i = 0; i < n; i++) { const p = npc(S.age < 5 ? rnd(20, 40) : undefined); Object.assign(p, randWalk()); townNPCs.push(p); }
   S.friends.slice(0, 3).forEach(f => townNPCs.push(Object.assign(f, randWalk(), { friend: true })));
+  (window.REAL_FRIENDS || []).slice(0, 3).forEach(f => townNPCs.push(Object.assign({ id: 'rf-' + f.user_id, real: f, name: f.name, look: f.avatar.look, outfit: f.avatar.outfit, ageOff: (f.avatar.age ?? S.age) - S.age, rel: 100, friend: true }, randWalk())));
   townNPCs.age = S.age;
 }
 const pctX = x => ((x + .5) / W * 100) + '%', pctY = y => ((y + .78) / H * 100) + '%';
@@ -658,8 +662,8 @@ function renderTown(v) {
     <div><h2>🏙️ ${esc(S.townName)}</h2><small>Town level ${ts.level} · 🌸 charm ${ts.charm} · 💰 ${fmt(ts.income)}/yr from businesses</small></div>
     <div class="th-btns"><button class="btn ${buildMode ? 'pink' : ''}" id="buildBtn">${buildMode ? '✅ Done building' : '🔨 Build mode'}</button></div>
   </div>
-  <div class="town-stage ${isNight() ? 'night' : ''} ${buildMode ? 'building' : ''}" id="tstage">
-    <div class="sky" style="background:${skyFor(h)}"></div>
+  <div class="town-stage ${isNight() ? 'night' : ''} ${buildMode ? 'building' : ''} ${window.weatherClass?.() || ''}" id="tstage">
+    <div class="sky" style="background:${skyFor(h)}"></div>${window.weatherHTML?.() || ''}
     <div class="stars"></div>
     <div class="skyline">${skylineHTML()}</div>
     <div class="plane-wrap"><div class="plane" id="plane">
@@ -689,7 +693,7 @@ function entHTML() {
     const wide = { ferris: 16, lamp: 3.6, bench: 7, flowerbed: 8.5, fountain: 10, tree: 10, park: 10.5 }[b.kind] || 11;
     h += `<div class="bill bld k-${b.kind}" data-i="${i}" style="left:${pctX(x)};top:${pctY(y)};width:${wide}%;z-index:${y * 10 + 2}" title="${b.n}">${buildingSVG(t.b)}<span class="bname">${b.n}</span></div>`;
   });
-  townNPCs.forEach(n => h += `<div class="bill person npc" data-id="${n.id}" style="left:${pctX(n.x)};top:${pctY(n.y)};z-index:${n.y * 10 + 5}">${n.friend ? '<span class="heart">💗</span>' : ''}${avatarSVG(npcView(n), { w: 100 })}<span class="pname">${esc(n.name.split(' ')[0])}</span></div>`);
+  townNPCs.forEach(n => h += `<div class="bill person npc" data-id="${n.id}" style="left:${pctX(n.x)};top:${pctY(n.y)};z-index:${n.y * 10 + 5}">${n.real ? '<span class="heart">📱</span>' : n.friend ? '<span class="heart">💗</span>' : ''}${avatarSVG(npcView(n), { w: 100 })}<span class="pname">${esc(n.name.split(' ')[0])}</span></div>`);
   h += `<div class="bill person player" id="player" style="left:${pctX(S.pos.x)};top:${pctY(S.pos.y)};z-index:${S.pos.y * 10 + 6}"><span class="you">YOU</span>${avatarSVG(me(), { w: 100 })}</div>`;
   if (sparkle) h += `<div class="bill sparkle-ent" id="sparkle" style="left:${pctX(sparkle.x)};top:${pctY(sparkle.y)};z-index:${sparkle.y * 10 + 7}">✨<small>?</small></div>`;
   return h;
@@ -721,7 +725,7 @@ function onTownClick(e) {
   const sp = e.target.closest('#sparkle');
   if (sp) { sparkle = null; sp.remove(); quiz('✨ Mystery Sparkle!'); return; }
   const np = e.target.closest('.npc');
-  if (np && !buildMode) { const n = townNPCs.find(z => z.id === np.dataset.id); if (n) { const t = nearest(n.x, n.y + 1); walkTo(t.x, t.y, () => chatNPC(n)); } return; }
+  if (np && !buildMode) { const n = townNPCs.find(z => z.id === np.dataset.id); if (n) { const t = nearest(n.x, n.y + 1); walkTo(t.x, t.y, () => n.real ? window.realFriendModal(n.real) : chatNPC(n)); } return; }
   const bd = e.target.closest('.bld') || e.target.closest('.tile.has');
   if (bd) {
     const i = +bd.dataset.i, b = BUILDINGS[S.town[i].b]; if (!b) return;
@@ -898,13 +902,14 @@ function renderWardrobe(v) {
     }).join('')}</div>`;
   }
   v.innerHTML = `<div class="ward">
-    <div class="card ward-left"><div class="mirror"><div class="bob">${avatarSVG(me(), { w: 220 })}</div></div><button class="btn soft" id="randFit">🎲 Surprise me</button></div>
+    <div class="card ward-left"><div class="mirror"><div class="bob">${avatarSVG(me(), { w: 220 })}</div></div><div class="pbtns center"><button class="btn soft" id="randFit">🎲 Surprise me</button><button class="btn pink" id="photoBtn">📸 Photo booth</button></div></div>
     <div class="card ward-right"><div class="slot-tabs">${Object.entries(SLOTS).map(([k, n]) => `<button class="chip ${wSlot === k ? 'sel' : ''}" data-slot="${k}">${n}</button>`).join('')}</div>${grid}
     <p class="muted small">Want more? Visit the 🛍️ Shop — and nail those ❓ trivia quizzes for ✨ exclusive pieces.</p></div></div>`;
   v.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { wSlot = b.dataset.slot; sfx('tap'); renderView(); });
   v.querySelectorAll('.wcard').forEach(b => b.onclick = () => { S.outfit[wSlot] = b.dataset.k || null; sfx('pop'); refresh(); });
   v.querySelectorAll('[data-hair]').forEach(b => b.onclick = () => { S.look.hair = b.dataset.hair; sfx('pop'); refresh(); });
   v.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { S.look.hairC = b.dataset.hc; sfx('pop'); refresh(); });
+  $('#photoBtn').onclick = () => window.photoBooth?.();
   $('#randFit').onclick = () => { ['top', 'bottom', 'shoes', 'hat', 'acc'].forEach(sl => { const o = S.owned.outfit.filter(k => OUTFITS[k].slot === sl); if (sl === 'hat' || sl === 'acc') o.push(null); if (o.length) S.outfit[sl] = pick(o); }); sfx('good'); refresh(); };
 }
 
@@ -974,7 +979,9 @@ function renderPeople(v) {
     </div>
     <div class="card"><h3>🤝 Friends <small>${S.friends.length}</small></h3>
       <div class="plist">${S.friends.length ? S.friends.map((f, i) => card({ ...npcView(f), name: f.name }, `Friend · age ${npcAge(f)}`, `<button class="btn sm" data-f="hang:${i}">🎉 Hang out ⚡</button><button class="btn sm soft" data-f="gift:${i}">🎁 Gift $50</button>`, f.rel)).join('') : '<p class="muted">No friends yet! Walk around 🏙️ Town and tap people, or visit the 🌳 Park.</p>'}</div>
-    </div></div>`;
+    </div>
+    <div class="card real-card" id="realFriends"></div></div>`;
+  window.renderRealFriends?.($('#realFriends'));
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = ev => {
     const [a, i] = b.dataset.f.split(':'), f = S.friends[+i];
     if (a === 'hang') { if (!useEnergy()) return; f.rel = clamp(f.rel + rnd(12, 22)); addStat('happy', rnd(3, 6), ev); toast(`🎉 ${pick(['Karaoke night!', 'Mall trip!', 'Pizza & movies!', 'Beach day!'])} with ${esc(f.name.split(' ')[0])}`); }
@@ -1086,6 +1093,7 @@ setInterval(() => {
   if (!S || !$('#game').classList.contains('active')) return;
   const wasNight = isNight();
   S.clock = (S.clock + 5) % 1440;
+  if (S.clock === 0) { S.day = (S.day || 0) + 1; window.onNewDay?.(); }
   const c = $('#clock'); if (c) c.textContent = clockStr();
   if (wasNight !== isNight()) { renderHUD(); if (tab === 'town' || tab === 'life' || tab === 'home') renderView(); }
   else if (tab === 'town' && S.clock % 60 === 0) { const sky = $('.sky'); if (sky) sky.style.background = skyFor(Math.floor(S.clock / 60)); }
@@ -1109,6 +1117,5 @@ if (CLOUD) {
     if (session?.user && !USER && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) setTimeout(() => startSession(session.user.id), 0);
   });
 } else {
-  const sess = localStorage.getItem(SESSION_KEY);
-  if (sess && users()[sess]) startSession(sess);
+  addEventListener('DOMContentLoaded', () => { const sess = localStorage.getItem(SESSION_KEY); if (sess && users()[sess]) startSession(sess); });
 }

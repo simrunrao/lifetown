@@ -340,3 +340,75 @@ h3 small { color: var(--muted); font-weight: 400; font-size: .75em; margin-left:
   .answers, .foods { grid-template-columns: 1fr; }
   .cands { flex-wrap: wrap; }
 }
+
+/* ---------- cozy pixel characters ---------- */
+.avatar.px { image-rendering: pixelated; overflow: visible; }
+.pblink { animation: pxblink 4.6s steps(1) infinite; }
+@keyframes pxblink { 0%, 95% { opacity: 0; } 96%, 98% { opacity: 1; } 99%, 100% { opacity: 0; } }
+.logo, h1, .modal h2, .card h2, .town-head h2, .home-head h2, .age-btn b { font-family: 'Pixelify Sans', 'Fredoka', ui-rounded, sans-serif; letter-spacing: .5px; }
+
+/* ---------- daily gift ---------- */
+.daily-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dtile { border: 2px solid #f6d2e1; border-radius: 14px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; font-size: 11px; background: #fff; }
+.dtile i { font-style: normal; font-size: 24px; } .dtile small { color: var(--muted); } .dtile span { line-height: 1.1; }
+.dtile.done { opacity: .55; } .dtile.today { border-color: var(--pink); background: var(--pink3); animation: boing2 1s infinite; }
+
+/* ---------- bucket list ---------- */
+.goals-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.goal-meter { min-width: 200px; text-align: right; } .goal-meter b { font-size: 26px; color: var(--pink); }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.goal { border: 2px dashed #f0cfdd; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; background: #fffafc; }
+.goal .sticker { font-size: 34px; filter: grayscale(1); opacity: .35; transition: .3s; }
+.goal small { color: var(--muted); font-size: 12px; }
+.goal.got { border-style: solid; border-color: #ffc2d9; background: linear-gradient(160deg, #fff, #fff1f7); }
+.goal.got .sticker { filter: none; opacity: 1; transform: rotate(-6deg); text-shadow: 0 0 0 #fff; }
+
+/* ---------- seasons & weather ---------- */
+.weather { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+.weather i { position: absolute; top: -20px; font-style: normal; font-size: 16px; animation: wfall linear infinite; }
+.weather-rain .weather i { width: 2px; height: 16px; background: linear-gradient(transparent, #cfe6ff); animation-name: rfall; }
+.weather-snow .weather i { width: 6px; height: 6px; background: #fff; box-shadow: 0 0 4px #fff; }
+@keyframes wfall { to { transform: translate(60px, 110vh) rotate(540deg); } }
+@keyframes rfall { to { transform: translate(-30px, 110vh); } }
+.weather-rain .sky { filter: saturate(.5) brightness(.85); }
+.season-summer .k-tree svg, .season-summer .k-park svg .sway { filter: hue-rotate(140deg) saturate(.9); }
+.season-fall .k-tree svg { filter: hue-rotate(45deg) saturate(1.6); }
+.season-winter .k-tree svg { filter: grayscale(.85) brightness(1.3); }
+.season-winter .tiles::after { content: ''; position: absolute; inset: 0; background: #ffffff55; pointer-events: none; border-radius: 10px; }
+
+/* ---------- photo booth ---------- */
+.photo-wrap { display: flex; justify-content: center; margin-bottom: 10px; }
+.photo-wrap svg { width: 240px; height: auto; box-shadow: 0 10px 30px #7a2f5333; transform: rotate(-2deg); border-radius: 4px; }
+.chips.center, .pbtns.center { justify-content: center; }
+
+/* ---------- real friends ---------- */
+.real-card { grid-column: 1 / -1; }
+.add-friend { display: flex; gap: 8px; margin: 8px 0 12px; }
+.add-friend input { flex: 1; padding: 10px 14px; border-radius: 14px; border: 2px solid #f6d2e1; font-size: 15px; outline: none; min-width: 0; }
+.add-friend input:focus { border-color: var(--pink); }
+.real-card h4 { margin: 10px 0 6px; }
+.mycontact { margin: 10px 0; background: #fff6fa; border-radius: 14px; padding: 8px 12px; } .mycontact summary { cursor: pointer; font-weight: 600; }
+.invite-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; } .invite-btns a { text-decoration: none; }
+.gift-amts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; } .chip:disabled { opacity: .4; }
+#tabs button.ping::after { content: ''; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #ff4f7b; margin: -2px 0 0 26px; box-shadow: 0 0 0 3px #fff; animation: twinkle .8s infinite alternate; }
+#tabs button { position: relative; }
+
+/* ---------- music ---------- */
+#musicDock.dock { position: fixed; left: 14px; bottom: 14px; z-index: 40; background: #fff; border-radius: 18px; box-shadow: 0 8px 24px #c76b9444; }
+#musicDock.chip { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 13px; font-weight: 600; }
+.dock-pill { border: none; background: var(--pink3); border-radius: 50%; width: 30px; height: 30px; font-size: 14px; }
+#musicDock.spotify { width: 320px; overflow: hidden; }
+.dock-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 13px; font-weight: 600; } .dock-bar span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-frame { height: 152px; transition: height .3s; } .dock-frame iframe { display: block; }
+#musicDock.min .dock-frame { height: 0; }
+.tunes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tune { border: 2px solid #f6d2e1; background: #fff; border-radius: 14px; padding: 10px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.tune i { font-style: normal; font-size: 22px; } .tune.sel { border-color: var(--pink); background: var(--pink3); }
+.vol { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 10px 0; } .vol input { width: 60%; accent-color: #ff6fa3; }
+.btn.spot { background: #1db954; color: #fff; box-shadow: 0 3px 0 #148a3d; }
+.music h4 { text-align: left; margin: 14px 0 8px; }
+.plgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; max-height: 50vh; overflow: auto; }
+.pl { border: 2px solid #f6d2e1; background: #fff; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; }
+.pl img, .pl span { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: grid; place-items: center; font-size: 30px; background: #f4efff; }
+.pl:hover { border-color: #1db954; }
+@media (max-width: 760px) { #musicDock.dock { bottom: 92px; left: 8px; } #musicDock.spotify { width: calc(100vw - 16px); } .daily-row { grid-template-columns: repeat(4, 1fr); } }
